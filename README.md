@@ -1,6 +1,6 @@
 # CityTau
 
-The GitHub-hosted workflow checks tracked files with detect-secrets in offline verification mode, validates the dependency lock and installation, compares installed licence declarations with the reviewed inventory, and runs lint, formatting and tests. Run `uv pip check` and `uv run --locked python check_licenses.py` after syncing in `backend`. Review new dependencies and their terms before updating the inventory.
+The proposed GitHub Actions workflow in `ci/catalog.yml` is inactive until a maintainer with workflow access installs it under `.github/workflows/` through a reviewed change. It targets standard GitHub-hosted runners only. The checks cover tracked files with detect-secrets, the dependency lock, installation, licence inventory, lint, formatting and tests. Run `uv pip check` and `uv run --locked python check_licenses.py` after syncing in `backend`. Review new dependencies and their terms before updating the inventory.
 
 Distinct branches with identical names in one locality are held for review.
 
