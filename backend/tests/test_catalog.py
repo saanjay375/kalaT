@@ -66,7 +66,7 @@ def test_round_trip():
         dict(currency="INR"),
         dict(locality=" "),
         dict(phone="private"),
-        dict(source="https://user:pwd@example.org"),
+        dict(source="https://fixture@example.org"),
         dict(checked="2027-01-01"),
         dict(starts=EVENT["ends"]),
         dict(ends="2027-01-09T14:00:00+10:00"),

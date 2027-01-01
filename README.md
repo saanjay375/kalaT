@@ -1,5 +1,7 @@
 # CityTau
 
+The GitHub-hosted workflow checks tracked files with detect-secrets in offline verification mode, validates the dependency lock and installation, compares installed licence declarations with the reviewed inventory, and runs lint, formatting and tests. Run `uv pip check` and `uv run --locked python check_licenses.py` after syncing in `backend`. Review new dependencies and their terms before updating the inventory.
+
 Distinct branches with identical names in one locality are held for review.
 
 Private files live outside the checkout. Keep the field-level permission review and cancellation lookup URL there, under the opaque reference `evidence:<slug>`. Screen only the minimal facts in a dictionary. A reference has a syntax check, not a lookup. Never treat it as proof by itself.
