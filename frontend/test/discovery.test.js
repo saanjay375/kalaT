@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { filterAlternatives, formatCost, matches, readFilters, resolveArea, searchParams, validBilling } from "../src/discovery.js";
+import { budgetInput, filterAlternatives, formatCost, matches, readFilters, resolveArea, searchParams, validBilling } from "../src/discovery.js";
 import { examples } from "../src/examples.js";
 
 const library = {
@@ -54,6 +54,49 @@ test("malformed amounts are never partially parsed, rounded or serialized", () =
     assert.deepEqual(readFilters("in", new URLSearchParams({ max })), empty, max);
     assert.equal(searchParams("au", { max }).toString(), "", max);
     assert.equal(matches(event, { max }), false, max);
+  }
+});
+
+test("budget input preserves decimal precision and distinguishes zero from a blank cap", () => {
+  for (const [market, prefix] of [["in", "₹"], ["au", "A$"]]) {
+    for (const raw of ["", "  \t "]) assert.equal(budgetInput(market, raw), "");
+    for (const amount of ["0", "0.00", "0.29", "12.5", "12.50", "90071992547409.91"]) {
+      for (const raw of [amount, "  " + amount + " ", prefix + amount, " " + prefix + "  " + amount + " "]) {
+        assert.equal(budgetInput(market, raw), amount, raw);
+      }
+    }
+    for (const raw of [prefix, prefix + "  ", prefix + prefix + "1", "1" + prefix,
+      "1 000", "1,,000", "1,00", "1,000,", "1,000.001", "1.2,00", "1e3", ".5", "1.",
+      "-1", "+1", "90071992547409.92", null, 0]) {
+      assert.equal(budgetInput(market, raw), null, String(raw));
+    }
+  }
+});
+
+test("budget input accepts only local currency and grouping", () => {
+  assert.equal(budgetInput("in", "₹\u00a01,250.00"), "1250.00");
+  assert.equal(budgetInput("au", "A$\u202f1,250.00"), "1250.00");
+  assert.equal(budgetInput("in", "₹ 1,23,45,678.90"), "12345678.90");
+  assert.equal(budgetInput("in", "12,34,567"), "1234567");
+  assert.equal(budgetInput("au", "A$ 12,345,678.90"), "12345678.90");
+  assert.equal(budgetInput("au", "123,456"), "123456");
+  for (const raw of ["A$1", "$1", "INR 1", "123,456", "₹1,234,567"]) {
+    assert.equal(budgetInput("in", raw), null, raw);
+  }
+  for (const raw of ["₹1", "$1", "a$1", "AUD 1", "1,23,456", "A$12,34,567"]) {
+    assert.equal(budgetInput("au", raw), null, raw);
+  }
+});
+
+test("only normalized form budgets enter shared links", () => {
+  for (const [market, prefix] of [["in", "₹"], ["au", "A$"]]) {
+    for (const max of ["1,200.50", prefix + "1200.50", " 1200.50 "]) {
+      assert.deepEqual(readFilters(market, new URLSearchParams({ max })), empty);
+      assert.equal(searchParams(market, { max }).toString(), "");
+      const params = searchParams(market, { max: budgetInput(market, max) });
+      assert.equal(params.toString(), "max=1200.50");
+      assert.equal(readFilters(market, params).max, "1200.50");
+    }
   }
 });
 

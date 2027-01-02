@@ -15,6 +15,23 @@ function priceLimit(value) {
   return Number.isSafeInteger(minor) ? minor : null;
 }
 
+// Accept local display formatting only at the form boundary. URLs stay strict.
+export function budgetInput(market, value) {
+  if (!["in", "au"].includes(market) || typeof value !== "string") return null;
+  let amount = value.trim();
+  if (!amount) return "";
+  const prefix = market === "in" ? "₹" : "A$";
+  if (amount.startsWith(prefix)) amount = amount.slice(prefix.length).replace(/^\p{Zs}+/u, "");
+  if (amount.includes(",")) {
+    const grouping = market === "in"
+      ? /^[1-9]\d?(?:,\d{2})*,\d{3}(?:\.\d{1,2})?$/
+      : /^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d{1,2})?$/;
+    if (!grouping.test(amount)) return null;
+    amount = amount.replaceAll(",", "");
+  }
+  return priceLimit(amount) === null ? null : amount;
+}
+
 const delhiAliases = new Map([
   ["rajendra nagar", "rajinder nagar"],
   ["old rajendra nagar", "old rajinder nagar"],

@@ -1,6 +1,6 @@
 <script setup>
 import {onBeforeUnmount, onMounted, ref} from 'vue'
-import {readFilters, resolveArea, searchParams, matches, formatCost, filterAlternatives} from './discovery.js'
+import {budgetInput, readFilters, resolveArea, searchParams, matches, formatCost, filterAlternatives} from './discovery.js'
 import {areas as marketAreas, formatEventTime, marketRoute} from './catalogue.js'
 import ListingDetails from './ListingDetails.vue'
 import ReportCorrection from './ReportCorrection.vue'
@@ -90,13 +90,13 @@ onMounted(() => {
   if (edit.range && field === budget.value) field.setSelectionRange(...edit.range)
 })
 function submit() {
-  const proposed = {...form, max:form.max.trim()}
-  if (proposed.max && !searchParams(market,proposed).has('max')) {
-    validation.value = 'Use a non-negative amount with up to two decimal places.'
+  const max = budgetInput(market, form.max)
+  if (max === null) {
+    validation.value = 'Enter zero or more with up to two decimal places, for example ' + (au ? 'A$12.50' : '₹1,250') + '.'
     budget.value.focus()
     return
   }
-  location.assign(link(proposed))
+  location.assign(link({...form, max}))
 }
 function when(item) {
   if (!au) {
