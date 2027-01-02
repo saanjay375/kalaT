@@ -25,7 +25,10 @@ def verify():
             Path(tmp) / "reports.db",
             clock=lambda: datetime(2027, 1, 2, tzinfo=UTC),
         )
-        server = uvicorn.Server(uvicorn.Config(app, log_level="error"))
+        # The Windows proactor can raise WinError 10054 during shutdown when
+        # the browser drops a connection. This worker handles only sockets.
+        loop = "asyncio:SelectorEventLoop" if os.name == "nt" else "auto"
+        server = uvicorn.Server(uvicorn.Config(app, log_level="error", loop=loop))
         worker = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
         worker.start()
         try:
