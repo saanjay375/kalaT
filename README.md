@@ -29,7 +29,9 @@ Opening a copied link checks the current catalogue again. If the example has dis
 
 When the entire market is empty, **Check again** requests fresh listings once. Applied filters stay in the link and unfinished edits return with the form. An empty market does not poll in the background.
 
-If the listing becomes unavailable when you submit a correction, the preview tells you the report was not sent and checks the catalogue again. **Retry** reloads listings without resubmitting the report.
+If the listing becomes unavailable when you submit a correction, the preview tells you that attempt failed and checks the catalogue again. An earlier attempt may have succeeded. **Retry** reloads listings without resubmitting the report.
+
+If the connection drops before a receipt arrives, the report may already be saved. Submit again with the same listing and reason while the listing is available. The server returns the existing receipt if it saved the first request. The browser does not retry automatically.
 
 A zero budget finds only free options. Unknown fees are excluded with any maximum. Delhi closing times are exclusive. Sydney dates refer to the event start in local time. The example weekend is fixed for reproducible tests.
 

@@ -142,7 +142,7 @@ onUnmounted(() => {
 
 <template>
   <p v-if="reportNotSent" ref="reportNotice" class="notice" role="alert" tabindex="-1">
-    Report not sent. The listing was unavailable when you submitted the correction.
+    Report not sent on this attempt. The listing was unavailable.
   </p>
   <App v-if="catalogue" ref="results" :catalogue="catalogue" :correction-for="correctionFor"
     :draft-for="draftFor" @recheck="manualCheck" />
