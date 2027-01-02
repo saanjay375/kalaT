@@ -147,6 +147,8 @@ Conflict checks ignore standard Unicode variation selectors in names, venues and
 
 Use text for source URLs in both candidate records and review snapshots. The offline checker also accepts an already parsed `HttpUrl`. It rejects byte strings before URL conversion. An invalid record still counts when checking for conflicts.
 
+Sydney event starts and ends must fall on whole seconds. Nonzero fractions are rejected before conversion, including fractions smaller than a microsecond. An unavailable notice with an unresolved start holds the matching series for review. Checked, expiry and review timestamps retain their existing precision.
+
 Event status `scheduled` leaves ticket availability unknown. Use `sold_out` for a confirmed sellout. Like cancelled and disputed events, these occurrences are excluded even with complete evidence. A malformed sellout notice identifying a series blocks that series pending review.
 
 Private files live outside the checkout. Keep the field-level permission review and cancellation lookup URL there, under the opaque reference `evidence:<slug>`. Screen only the minimal facts in a dictionary. A reference has a syntax check, not a lookup. Never treat it as proof by itself.

@@ -1,5 +1,6 @@
 """Offline candidate screening. Passing screening never authorises publication."""
 
+import re
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -36,6 +37,18 @@ def timestamp(value: object) -> object:
 
 
 Instant = Annotated[AwareDatetime, BeforeValidator(timestamp)]
+
+
+def whole_second(value: object) -> object:
+    # Inspect text before conversion can truncate sub-microsecond digits.
+    if (isinstance(value, datetime) and value.microsecond) or (
+        isinstance(value, str) and re.search(r"[.,][0-9]*[1-9]", value)
+    ):
+        raise ValueError("event times require whole seconds")
+    return value
+
+
+EventTime = Annotated[Instant, BeforeValidator(whole_second)]
 Text = Annotated[
     str,
     StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=200),
@@ -101,8 +114,8 @@ class Event(Candidate):
     unit: Literal["person", "group"]
     venue: Text
     organiser: Text
-    starts: Instant
-    ends: Instant
+    starts: EventTime
+    ends: EventTime
     status: Literal["scheduled", "cancelled", "disputed", "sold_out"]
 
     @model_validator(mode="after")
@@ -133,7 +146,7 @@ class Identity(BaseModel):
 
 class EventIdentity(Identity):
     venue: Text
-    starts: Instant
+    starts: EventTime
 
 
 def key(item: Identity) -> tuple:
