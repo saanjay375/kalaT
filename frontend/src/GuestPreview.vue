@@ -89,7 +89,7 @@ function correctionFor(id) {
   }
   if (correction?.id !== id) {
     const state = reactive({
-      id, category:'', sending:false, failed:false, receipt:'',
+      id, category:'', sending:false, failedCategory:'', receipt:'',
       submitting() {
         if (correction !== state) return
         pendingReport = state

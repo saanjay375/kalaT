@@ -501,6 +501,29 @@ try {
     }
     const savedReference = await dropSavedReply('price')
 
+    const redirected = url+'/unexpected-report-destination'
+    const destinations = []
+    const observeReport = request => {
+      if ([reportsURL,redirected].includes(request.url())) destinations.push(request.url())
+    }
+    page.on('request',observeReport)
+    try {
+      await page.route(reportsURL, async route=>{
+        await unconfirmed.waitFor({state:'hidden'})
+        await route.fulfill({status:307,headers:{location:redirected}})
+      },{times:1})
+      const rejected = page.waitForEvent('requestfailed',request=>request.url()===reportsURL)
+      await send.press('Enter')
+      await rejected
+      await unconfirmed.waitFor()
+      assert.deepEqual(destinations,[reportsURL])
+      assert.equal(await receipt.count(),0)
+      assert.equal(await issue.inputValue(),'price')
+      assert.ok(await send.evaluate(el=>el===document.activeElement))
+    } finally {
+      page.off('request',observeReport)
+    }
+
     const posted = page.waitForRequest(reportsURL)
     await page.keyboard.press('Enter')
     assert.deepEqual((await posted).postDataJSON(),{listing_id:'in-04',category:'price'})
@@ -516,6 +539,29 @@ try {
     })
     await verifyReportPrivacy(list+'&id=in-04')
     await page.reload()
+    await issue.selectOption('hours')
+    const hoursReference = await dropSavedReply('hours')
+    destinations.length = 0
+    page.on('request',observeReport)
+    try {
+      const separate = page.getByText(/Select “Hours or time” to retry it/)
+      await issue.selectOption('location')
+      await separate.waitFor()
+      await issue.selectOption('hours')
+      await unconfirmed.waitFor()
+      await issue.selectOption('location')
+      await separate.waitFor()
+      assert.deepEqual(destinations,[])
+      const changed = page.waitForRequest(reportsURL)
+      await send.click()
+      assert.equal((await changed).postDataJSON().category,'location')
+      await receipt.waitFor()
+      assert.ok(!(await receipt.innerText()).includes(hoursReference))
+      assert.deepEqual(destinations,[reportsURL])
+      assert.equal(await separate.count(),0)
+    } finally {
+      page.off('request',observeReport)
+    }
     await page.getByText('Back to results').click()
     assert.equal(page.url(),list)
     await check(1)
