@@ -179,6 +179,48 @@ export async function verifyReopen(page,url) {
     assert.equal(await missing.count(),0)
     assert.equal(await sponsor.count(),process.env.VITE_SHOW_SPONSOR==='0' ? 0 : 1)
     assert.equal(page.url(),areaList)
+
+    // Withdraw the detail while the tab is hidden, well before its hour expires.
+    items = [item,remaining]
+    await page.goto(detail)
+    await restored.waitFor()
+    await page.getByRole('button',{name:'Report correction'}).waitFor()
+    const beforeHide = requests
+    const visibility = hidden => page.evaluate(hidden=>{
+      Object.defineProperties(document,{
+        hidden:{configurable:true,get:()=>hidden},
+        visibilityState:{configurable:true,get:()=>hidden ? 'hidden' : 'visible'},
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+    },hidden)
+    items = [remaining]
+    hold = Promise.withResolvers()
+    try {
+      await visibility(true)
+      await page.clock.fastForward(60000)
+      await checkAbsent(0)
+      assert.equal(await page.locator('#share-scope, .sponsor').count(),0)
+      assert.equal(requests,beforeHide)
+
+      const returning = page.waitForRequest(endpoint)
+      await visibility(false)
+      await returning
+      await visibility(false)
+      await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
+      await page.getByText(/Checking listings/).waitFor()
+      await checkAbsent(0)
+      assert.equal(await page.locator('#share-scope, .sponsor').count(),0)
+      assert.equal(requests,beforeHide+1)
+    } finally {
+      hold.resolve()
+      hold = null
+    }
+    await replacement.waitFor()
+    await missing.waitFor()
+    await checkAbsent(1)
+    assert.equal(await sponsor.count(),0)
+    await copy(false,list)
+    assert.equal(requests,beforeHide+1)
   }
   assert.deepEqual(errors,[])
 }

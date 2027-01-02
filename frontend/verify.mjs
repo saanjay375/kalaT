@@ -718,13 +718,46 @@ try {
       await route.continue()
     },{times:1})
     await issue.selectOption('price')
+    const pendingSubmission = page.waitForRequest(reportsURL)
     await send.click()
     assert.equal(await page.getByRole('button',{name:'Sending…'}).getAttribute('aria-disabled'),'true')
     await page.keyboard.press('Enter')
     await page.keyboard.press('Shift+Tab')
     const map = page.getByRole('link',{name:'Directions to Parramatta'})
     assert.ok(await map.evaluate(el=>el===document.activeElement))
-    finish()
+    // Hiding removes the stale detail, but the pending POST belongs to this listing.
+    const sendingReport = page.getByRole('button',{name:'Sending…'})
+    const setHidden = hidden => page.evaluate(value=>{
+      Object.defineProperties(document,{
+        hidden:{configurable:true,value},
+        visibilityState:{configurable:true,value:value?'hidden':'visible'},
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+    },hidden)
+    try {
+      assert.deepEqual((await pendingSubmission).postDataJSON(),{listing_id:'au-01',category:'price'})
+      await setHidden(true)
+      await page.locator('article').waitFor({state:'detached'})
+      assert.equal(await map.count(),0)
+      assert.equal(await sendingReport.count(),0)
+      const reloaded = page.waitForResponse(auCatalogue)
+      await setHidden(false)
+      assert.ok((await reloaded).ok())
+      await sendingReport.waitFor()
+      checkShareValue(page.url(),url+'/au?id=au-01')
+      assert.equal(await issue.inputValue(),'price')
+      assert.ok(await issue.isDisabled())
+      assert.equal(await sendingReport.getAttribute('aria-disabled'),'true')
+      assert.equal(requests,1)
+      await sendingReport.press('Shift+Tab')
+      assert.ok(await map.evaluate(el=>el===document.activeElement))
+    } finally {
+      finish()
+      await page.evaluate(()=>{
+        delete document.hidden
+        delete document.visibilityState
+      })
+    }
     await receipt.waitFor()
     page.off('request',countReports)
     assert.equal(requests,1)
@@ -786,6 +819,37 @@ try {
     await page.getByText(/This example isn/).waitFor()
     await check(1)
     assert.equal(await receipt.count(),0)
+
+    // A late rejection must not restart a failed catalogue behind a hidden tab.
+    await reopenForReport()
+    const late = Promise.withResolvers()
+    await page.route(reportsURL,async route=>{
+      await late.promise
+      await route.fulfill({status:404})
+    },{times:1})
+    let reads = 0
+    const countReads = request=>{ if (request.url()===auCatalogue) reads++ }
+    page.on('request',countReads)
+    try {
+      await page.route(auCatalogue,route=>route.fulfill({status:503}),{times:1})
+      const started = page.waitForRequest(reportsURL)
+      await send.click()
+      await started
+      await setHidden(true)
+      await setHidden(false)
+      await retryAfterReport.waitFor()
+      await setHidden(true)
+    } finally {
+      late.resolve()
+    }
+    await notSent.waitFor()
+    await setHidden(false)
+    assert.equal(await retryAfterReport.count(),1)
+    assert.equal(reads,1)
+    await retryAfterReport.click()
+    await page.getByText(/This example isn/).waitFor()
+    assert.equal(reads,2)
+    page.off('request',countReads)
 
     // Moving away from the pending button cancels automatic notice focus.
     await reopenForReport()
