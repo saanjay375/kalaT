@@ -156,7 +156,8 @@ export async function verifyAttribution(browser, origin) {
       recorder = createRecorder(origin)
       recorder.consent(true)
       path = list
-      await page.route(origin+'/api/available',route=>route.abort(),{times:1})
+      const catalogue = origin+'/api/catalogue/'+market
+      await page.route(catalogue,route=>route.abort(),{times:1})
       await page.goto(origin+list)
       const retry = page.getByRole('button',{name:'Retry'})
       await retry.waitFor()
@@ -191,7 +192,7 @@ export async function verifyAttribution(browser, origin) {
       await activateSponsor()
       const listEvents = enabled ? [view,sponsored] : [view]
       assert.deepEqual(recorder.events(),listEvents)
-      const refreshed = page.waitForResponse(origin+'/api/available')
+      const refreshed = page.waitForResponse(catalogue)
       await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
       await refreshed
       await page.locator('article').first().waitFor()
@@ -207,7 +208,7 @@ export async function verifyAttribution(browser, origin) {
         await visit(suffix)
         assert.deepEqual(recorder.events(),[])
       }
-      await page.route(origin+'/api/available',route=>route.fulfill({json:{ids:[]}}),{times:1})
+      await page.route(catalogue,route=>route.fulfill({json:{items:[]}}),{times:1})
       await visit(list)
       assert.deepEqual(recorder.events(),[])
       assert.deepEqual(protectedResponses,new Set(['page','report']))

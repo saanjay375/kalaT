@@ -7,15 +7,87 @@ import sqlite3
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, field_validator
 
-from corrections import CorrectionStore
+from corrections import CorrectionStore, _cutoff
+
+
+def _display_text(value: str) -> str:
+    if not re.search(r"[^\s\ufeff]", value) or re.search(r"https?:|www\.|@|[0-9]{7}", value, re.I):
+        raise ValueError("Invalid display text")
+    return value
+
+
+Label = Annotated[str, AfterValidator(_display_text)]
+Clock = Annotated[str, Field(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")]
+
+
+class Fixture(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    name: Label = Field(pattern=r"^Demo \u00b7 [^\s\ufeff]")
+    summary: Label
+    features: list[Label] = Field(min_length=2, max_length=2)
+    priceMinor: Annotated[int, Field(ge=0, le=2**53 - 1)] | None
+
+    @field_validator("features")
+    @classmethod
+    def check_features(cls, values: list[str]) -> list[str]:
+        # The client counts UTF-16 code units.
+        if values[0] == values[1] or any(len(v.encode("utf-16-le")) > 40 for v in values):
+            raise ValueError("Invalid fixture features")
+        return values
+
+
+class LibraryFixture(Fixture):
+    id: str = Field(pattern=r"^in-[0-9]{2}$")
+    area: Literal["Mukherjee Nagar", "Old Rajinder Nagar", "Rajinder Nagar"]
+    market: Literal["in"]
+    currency: Literal["INR"]
+    unit: Literal["month"]
+    open: Clock
+    close: Clock
+
+
+class EventFixture(Fixture):
+    id: str = Field(pattern=r"^au-[0-9]{2}$")
+    area: Literal["Blacktown", "Harris Park", "Parramatta", "Westmead"]
+    market: Literal["au"]
+    currency: Literal["AUD"]
+    unit: Literal["person"]
+    starts: str
+    ends: str
+
+
+def _fixtures(dist: Path, listings: dict) -> list[Fixture] | None:
+    """Validate the complete build once. Never mix a partial export with the expiry index."""
+    try:
+        items = TypeAdapter(list[LibraryFixture | EventFixture]).validate_json(
+            (dist / "fixtures.json").read_bytes()
+        )
+        if len(items) != len(listings) or {item.id for item in items} != listings.keys():
+            return None
+        for item in items:
+            if isinstance(item, EventFixture):
+                timing = listings[item.id]
+                if not isinstance(timing, dict) or item.ends != timing.get("ends"):
+                    return None
+                if _cutoff(item.ends) <= _cutoff(item.starts):
+                    return None
+                for point in (item.starts, item.ends):
+                    local = _cutoff(point).astimezone(ZoneInfo("Australia/Sydney"))
+                    if local.isoformat(timespec="seconds") != point:
+                        return None
+        return items
+    except (OSError, ValueError, OverflowError):
+        return None
 
 
 class Report(BaseModel):
@@ -32,6 +104,9 @@ def create_app(dist: Path, db: Path, clock: Callable[[], datetime] = utc_now) ->
     if db.resolve().is_relative_to(dist.resolve()):
         raise ValueError("Database must be outside the web directory")
     listings = json.loads((dist / "listings.json").read_text(encoding="utf-8"))
+    if not isinstance(listings, dict) or not all(isinstance(v, dict) for v in listings.values()):
+        raise ValueError("Invalid listing metadata")
+    fixtures = _fixtures(dist, listings)
     disabled = os.environ.get("CITYTAU_DISABLED_MARKET")
     if disabled not in (None, "in", "au"):
         raise ValueError("CITYTAU_DISABLED_MARKET must be unset, in or au")
@@ -81,6 +156,21 @@ def create_app(dist: Path, db: Path, clock: Callable[[], datetime] = utc_now) ->
     @app.get("/api/available")
     def available():
         return {"ids": store.visible_ids(now=clock())}
+
+    @app.get("/api/catalogue/{market}")
+    def catalogue(market: str):
+        if market not in ("in", "au"):
+            raise HTTPException(404, "Unknown market")
+        if fixtures is None:
+            raise HTTPException(503, "Catalogue unavailable")
+        visible = set(store.visible_ids(now=clock()))
+        return {
+            "items": [
+                item.model_dump()
+                for item in fixtures
+                if item.market == market and item.id in visible
+            ]
+        }
 
     @app.post("/api/reports")
     def submit(report: Report):

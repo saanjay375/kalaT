@@ -1,15 +1,16 @@
 <script setup>
 import { onMounted, onUnmounted, shallowRef, ref } from 'vue'
 import App from './App.vue'
+import { marketForPath, parseCatalogue } from './catalogue.js'
 
 const shellTitle = document.title
-const available = shallowRef(null)
+const catalogue = shallowRef(null)
 const failed = ref(false)
 let generation = 0
 
 function clear() {
   generation++
-  available.value = null
+  catalogue.value = null
   failed.value = false
   document.title = shellTitle
 }
@@ -18,13 +19,13 @@ async function refresh() {
   clear()
   const request = generation
   try {
-    const response = await fetch('/api/available', {
-      cache: 'no-store', signal: AbortSignal.timeout(10000),
+    const market = marketForPath(location.pathname)
+    const response = await fetch('/api/catalogue/' + market, {
+      cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10000),
     })
     if (!response.ok) throw new Error()
-    const { ids } = await response.json()
-    if (!Array.isArray(ids) || !ids.every(id => typeof id === 'string')) throw new Error()
-    if (request === generation) available.value = new Set(ids)
+    const rows = parseCatalogue(await response.json(), market)
+    if (request === generation) catalogue.value = rows
   } catch {
     if (request === generation) failed.value = true
   }
@@ -46,7 +47,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <App v-if="available" :available="available" @refresh="refresh" />
+  <App v-if="catalogue" :catalogue="catalogue" @refresh="refresh" />
   <section v-else-if="failed">
     <p role="alert">Couldn’t load listings. Check your connection and retry.</p>
     <button class="primary" @click="refresh">Retry</button>

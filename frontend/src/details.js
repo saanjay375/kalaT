@@ -1,15 +1,4 @@
-import { examples } from './examples.js'
-
-// Only the fictional fixtures have display metadata in this prototype.
-// Do not derive permission, contact details or a street address from the listing.
-const metadata = new Map(examples.map(item => [item.id, {
-  market: item.market,
-  area: item.area,
-  name: item.name,
-  source: 'CityTau fictional example',
-  checked: '2027-01-02',
-  contact: null,
-}]))
+import { findListing } from './catalogue.js'
 
 // This is a final display guard, never a substitute for upstream verification.
 // Callers must pass only current, trusted business metadata, never a form payload.
@@ -22,8 +11,9 @@ export function verifiedPhone(contact, market) {
   return null
 }
 
-export function listingDetails(item) {
-  const info = metadata.get(item?.id)
+// Use only the immutable catalogue for the current view. No contact fields are trusted.
+export function listingDetails(item, catalogue) {
+  const info = findListing(catalogue,item?.id)
   if (!info || item.name !== info.name || item.area !== info.area || item.market !== info.market) {
     return { source: 'Unknown', checked: null, directions: null, phone: null }
   }
@@ -33,9 +23,9 @@ export function listingDetails(item) {
   route.searchParams.set('api', '1')
   route.searchParams.set('destination', info.area + ', ' + region)
   return {
-    source: info.source,
-    checked: info.checked,
+    source: 'CityTau fictional example',
+    checked: '2027-01-02',
     directions: route.href,
-    phone: verifiedPhone(info.contact, info.market),
+    phone: null,
   }
 }
