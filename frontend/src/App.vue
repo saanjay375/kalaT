@@ -55,6 +55,7 @@ const showSponsor = import.meta.env.VITE_SHOW_SPONSOR !== '0' && filtered.length
   !current && !invalid && !unknownPath && !invalidFilters
 const warningIds = [unknownPath && 'page-warning', invalidFilters && 'filter-warning',
   invalid && 'listing-warning'].filter(Boolean).join(' ') || undefined
+const showCopy = import.meta.env.VITE_SHOW_COPY !== '0'
 const shareURL = new URL(link(applied,current?.id), location.origin).href
 history.replaceState(null,'',shareURL)
 const budget = ref(null)
@@ -106,6 +107,7 @@ function when(item) {
   return formatEventTime(item)
 }
 async function copy() {
+  if (!showCopy) return
   try {
     await navigator.clipboard.writeText(shareURL)
     copyFailed.value = false
@@ -170,12 +172,14 @@ async function copy() {
   <div class="row">
     <a v-if="current" :href="listURL">Back to results</a>
     <h2 v-else ref="outcome" id="listing-content" tabindex="-1" :aria-describedby="warningIds">{{ au?'Weekend events':'Study libraries' }} <small>{{ filtered.length }}</small></h2>
-    <button aria-describedby="share-scope" @click="copy">{{ invalid ? 'Copy results link' : 'Copy link' }}</button>
+    <button v-if="showCopy" aria-describedby="share-scope" @click="copy">{{ invalid ? 'Copy results link' : 'Copy link' }}</button>
   </div>
-  <p id="share-scope" v-if="current">Links show your selected listing and applied filters, including any budget.</p>
-  <p id="share-scope" v-else>Results links include your applied filters, including any budget. They contain no individual listing.</p>
-  <p role="status">{{ share }}</p>
-  <input v-if="copyFailed" aria-label="Preview link" readonly :value="shareURL" @focus="$event.target.select()">
+  <template v-if="showCopy">
+    <p id="share-scope" v-if="current">Links show your selected listing and applied filters, including any budget.</p>
+    <p id="share-scope" v-else>Results links include your applied filters, including any budget. They contain no individual listing.</p>
+    <p role="status">{{ share }}</p>
+    <input v-if="copyFailed" aria-label="Preview link" readonly :value="shareURL" @focus="$event.target.select()">
+  </template>
   <p v-if="unknownPath" id="page-warning">Page unavailable. Showing the {{ city }} guide.</p>
   <p v-if="invalidFilters" id="filter-warning">Some filters in this link were invalid and have been cleared.</p>
   <p v-if="invalid" id="listing-warning">This example isn’t in your results. It may no longer be available.</p>

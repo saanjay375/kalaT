@@ -5,6 +5,7 @@ import {readdir,readFile} from 'node:fs/promises'
 import {verifyCollection} from './checks/collection.mjs'
 import {verifyAttribution} from './checks/journeys.mjs'
 import {verifyReopen} from './checks/reopen.mjs'
+import {verifyNoCopy} from './checks/no-copy.mjs'
 import {checkShareValue} from './checks/share.mjs'
 
 const url = process.env.PREVIEW_URL
@@ -154,7 +155,7 @@ async function keyboardJourney(browser, market, width) {
     assert.equal(await page.evaluate(()=>history.length),length)
     await key('Tab')
     await visibleFocus(detail ? page.locator('a[aria-describedby="route-scope"]') :
-      named('button','Copy link'))
+      process.env.VITE_SHOW_COPY==='0' ? first : named('button','Copy link'))
   }
 
   const script = await holdNext(page,'**/*.js')
@@ -233,6 +234,11 @@ try {
     for (const market of ['in','au']) await keyboardJourney(browser,market,width)
   }
   for (const width of [375,1280]) {
+    if (process.env.VITE_SHOW_COPY==='0') {
+      await verifyNoCopy(browser,url,width)
+      console.log('Copy controls disabled at',width)
+      continue
+    }
     const recipient = await browser.newPage({viewport:{width,height:840},serviceWorkers:'block'})
     try {
       await verifyReopen(recipient,url)
