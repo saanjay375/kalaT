@@ -101,6 +101,8 @@ The browser suite runs Delhi and Sydney concurrently in separate browser context
 
 Separate test code models consent and attribution in memory. Each eligible document may count one view and one event per deliberate directions activation. The observer records only the event name, portal and market. It prevents outbound navigation, discards its buffer on withdrawal and never replays earlier activity. No analytics client, consent interface or event collector is installed in the preview. These checks do not verify live analytics configuration.
 
+Each pre-consent journey also advances the browser clock to trigger an automatic detail refresh. The check shortens one response lifetime, verifies the replacement detail and checks storage again. All five catalogue requests must omit cookies and the referring URL, including the refresh from a link containing a budget and listing ID.
+
 ## Preview sponsorship
 
 Delhi asks about UPSC preparation and Sydney asks about school entrance tests. The offline browser checks distinguish sponsor activations on eligible results pages from directions on details. They intercept both before navigation. The test recorder requires consent and stores only the event name, portal and market in memory. The application sends no click reports.
