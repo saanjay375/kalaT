@@ -30,6 +30,14 @@ Use the trusted local Python process and a private database outside the checkout
 
 The older `confirm_dispute` operation remains available for unassigned reports. It cannot bypass an open assignment. Historical confirmations without recorded events retain an empty history. Keep a backup of the private database before using the new schema. Do not run earlier writers against a queue with open assignments. No deadlines or automatic cleanup are configured.
 
+### Inspect the local queue
+
+From `backend`, with the preview built and its current database already initialized, run `uv run --locked python operator_queue.py queue`. To inspect one case, run `uv run --locked python operator_queue.py show` and enter the exact receipt at the prompt. Treat the output as private. Neither command creates a database or changes a report. Use the same build and `CITYTAU_DISABLED_MARKET` setting as the running preview.
+
+The queue counts open receipts and distinct affected listings separately. It includes assigned reports. Unflagged reports appear first. Within each group, unavailable, contact and location reports take priority, followed by other categories. Ties use the oldest first submission and then the receipt. A priority label cannot establish a safety issue or confirm a dispute.
+
+Flags can overlap. A suppressed listing has a confirmed dispute, but other reports about it remain open. Paused, missing and expired listings also stay in the backlog. A clock flag calls for checking timestamps. Age is elapsed seconds since the first report, with no business-day deadline implied. Use `show` to review a closed case and its available history.
+
 ## Offline analytics checks
 
 The browser suite observes both markets before consent, including filter, detail and return navigation. It checks loopback requests, cookies and browser storage for one second per view in isolated contexts with service workers blocked. This bounded check cannot rule out later activity.
