@@ -18,6 +18,15 @@ async function localOnly(page, errors) {
   })
 }
 
+async function verifyIndexing(page, response) {
+  if (response) assert.equal(response.headers()['x-robots-tag'],'noindex, nofollow',response.url())
+  const tags = await page.evaluate(()=>({
+    robots:Array.from(document.querySelectorAll('meta[name="robots" i]'),meta=>meta.content),
+    canonical:document.querySelectorAll('link[rel~="canonical" i]').length,
+  }))
+  assert.deepEqual(tags,{robots:['noindex,nofollow'],canonical:0},page.url())
+}
+
 async function verifyMarketPages(browser) {
   const page = await browser.newPage({javaScriptEnabled:false})
   const errors = []
@@ -36,7 +45,7 @@ async function verifyMarketPages(browser) {
       const response = await page.goto(url+path+'?id=private-marker&max=12345')
       assert.equal(response.status(),status,path)
       assert.equal(await page.title(),title)
-      assert.equal(await page.locator('meta[name=robots]').getAttribute('content'),'noindex,nofollow')
+      await verifyIndexing(page,response)
       const description = page.locator('meta[name=description]')
       assert.equal(await description.count(),city ? 1 : 0)
       if (city) {
@@ -269,6 +278,7 @@ try {
       assert.equal(detail.status(),200)
       await page.getByRole('heading',{name:item.name,exact:true}).waitFor()
       assert.equal(await page.title(),item.name+' · '+city+' | CityTau')
+      await verifyIndexing(page,detail)
       assert.ok((await page.locator('meta[name=description]').getAttribute('content')).includes(city))
       assert.equal(await page.locator('nav [aria-current="page"]').getAttribute('href'),'/'+market)
       assert.equal(await page.getByText(/Page unavailable/).count(),0)
@@ -316,8 +326,9 @@ try {
     ]) {
       const base = url+'/'+market+'?'
       const canonical = base+new URLSearchParams({area})+'&'+filters
-      await page.goto(base+'area='+slug+'&'+filters)
+      const filtered = await page.goto(base+'area='+slug+'&'+filters)
       await check(1)
+      await verifyIndexing(page,filtered)
       assert.equal(await page.getByText(/Some filters/).count(),0)
       assert.equal(await page.locator('select[name=area]').inputValue(),area)
       assert.equal(await page.locator('article h3 a').evaluate(a=>a.href),canonical+'&id='+id)
@@ -373,6 +384,7 @@ try {
         .searchParams.get('id'),expected)
       await page.goBack()
       await page.getByText('No matches in this sample').waitFor()
+      await verifyIndexing(page)
       assert.equal(page.url(),url+query)
     }
     await page.goto(url+'/in?max=0')
@@ -590,6 +602,7 @@ try {
     })
     assert.equal(restoredTitle,'Weekend events · Sydney | CityTau')
     await page.getByText('No current examples in Sydney').waitFor()
+    await verifyIndexing(page)
     await verifySponsor(page)
     await check(0)
     assert.equal(await page.locator('.alternatives a').count(),0)

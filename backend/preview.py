@@ -140,6 +140,7 @@ def create_app(dist: Path, db: Path, clock: Callable[[], datetime] = utc_now) ->
         else:
             response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-Content-Type-Options"] = "nosniff"

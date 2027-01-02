@@ -2,6 +2,8 @@
 
 ## Guest discovery
 
+This local preview uses fictional data. Its HTTP responses include `X-Robots-Tag: noindex, nofollow`. Preview pages also carry a robots meta tag and omit canonical links. There is no public sitemap. These indexing instructions provide no access control.
+
 The preview serves `/`, `/in` and `/au` with HTTP 200. The market routes also accept a trailing slash. Unknown paths beneath a market return HTTP 404 with the generic preview page. With JavaScript enabled, visitors see an unavailable-page notice and can continue browsing that market. Invalid filters on a valid route still return HTTP 200.
 
 The browser recognises percent-encoded market names in incoming URLs. For example, `/%61u?id=au-01` opens the same Sydney event as `/au?id=au-01`. Copied links use the plain market name.
