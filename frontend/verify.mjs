@@ -1126,6 +1126,21 @@ try {
       assert.equal(await amount.inputValue(),'')
       assert.equal(await locality.inputValue(),'')
       assert.equal(await when.inputValue(),'')
+
+      // Accept the local amount shown on a card. Only digits and an optional
+      // decimal fraction should reach the applied filter and copied link.
+      const delhi = market==='in'
+      await amount.fill(delhi?'A$12.50':'₹1,250')
+      await amount.press('Enter')
+      await page.locator('#amount-error').waitFor()
+      assert.ok(await amount.evaluate(el=>document.activeElement===el))
+      await amount.fill(delhi?'₹1,250':'A$12.50')
+      await amount.press('Enter')
+      const plain = delhi?'1250':'12.50'
+      await page.waitForURL(url+'/'+market+'?max='+plain)
+      await check(delhi?2:5)
+      assert.equal(await amount.inputValue(),plain)
+      await verifyShare(url+'/'+market+'?max='+plain)
     }
     assert.deepEqual(errors,[])
     await page.close()
