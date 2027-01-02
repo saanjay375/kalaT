@@ -326,6 +326,22 @@ test("pasted zero-width spaces preserve area boundaries and market rules", () =>
   assert.equal(resolveArea("in", "\u200b", delhi), "");
 });
 
+test("pasted variation selectors preserve locality filters and word boundaries", () => {
+  for (const selector of ["\ufe00", "\ufe0f", "\u{e0100}", "\u{e01ef}"]) {
+    const orn = "O" + selector + "RN";
+    assert.equal(resolveArea("in", orn, delhi), "Old Rajinder Nagar");
+    assert.equal(resolveArea("au", orn, ["Old Rajinder Nagar"]), "");
+    assert.equal(resolveArea("in", orn, ["Rajinder Nagar"]), "");
+    assert.equal(resolveArea("au", "Harris" + selector + "-Park", sydney), "Harris Park");
+    assert.equal(resolveArea("au", "Harris-" + selector + "-Park", sydney), "");
+    assert.equal(resolveArea("au", "Harris" + selector + "Park", sydney), "");
+  }
+  assert.equal(resolveArea("in", "O\ufe0f\u200bR\u{e0110}N", delhi), "Old Rajinder Nagar");
+  for (const other of ["\ufdff", "\ufe10", "\u{e00ff}", "\u{e01f0}", "\u200d"]) {
+    assert.equal(resolveArea("in", "O" + other + "RN", delhi), "");
+  }
+});
+
 test("area matching folds whitespace, case and compatibility characters", () => {
   assert.equal(resolveArea("in", "  old\tRAJENDRA  nagar ", delhi), "Old Rajinder Nagar");
   assert.equal(resolveArea("in", "\uff2f\uff32\uff2e", delhi), "Old Rajinder Nagar");

@@ -51,8 +51,8 @@ export function resolveArea(market, value, areas) {
   if (!["in", "au"].includes(market) || typeof value !== "string" || !Array.isArray(areas)) {
     return "";
   }
-  // Pasted links may contain invisible line-break opportunities inside a word.
-  const cleaned = value.replaceAll("\u200b", "");
+  // Ignore pasted zero-width spaces and the catalogue's two variation selector ranges.
+  const cleaned = value.replace(/[\u200b\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/gu, "");
   const key = areaKey(cleaned);
   if (!key) return "";
   const find = target => areas.find(area => typeof area === "string" && areaKey(area) === target);

@@ -3,6 +3,7 @@ import {onBeforeUnmount, onMounted, ref} from 'vue'
 import {budgetInput, closingNote, lowestPriceOption, readFilters, resolveArea, searchParams, matches, formatCost, filterAlternatives} from './discovery.js'
 import {areas as marketAreas, formatEventTime, marketRoute} from './catalogue.js'
 import ListingDetails from './ListingDetails.vue'
+import {nearbyDates} from './nearbyDates.js'
 import ReportCorrection from './ReportCorrection.vue'
 
 defineEmits(['recheck'])
@@ -29,6 +30,7 @@ const rows = props.catalogue
 const filtered = rows.filter(item => matches(item, applied))
 const alternatives = rows.length && !filtered.length ? filterAlternatives(market,rows,applied) : []
 const budgetOption = filtered.length ? null : lowestPriceOption(market, rows, applied)
+const dateOptions = au && !filtered.length ? nearbyDates(rows, applied) : []
 const labels = {
   area: au ? 'Any suburb' : 'Any locality',
   date: 'Any date',
@@ -213,6 +215,16 @@ async function copy() {
   </section>
   <section class="empty" v-else-if="!filtered.length">
     <h3>No matches in this sample</h3>
+    <template v-if="dateOptions.length">
+      <p id="other-dates">Other dates matching your filters</p>
+      <ul class="date-options" aria-labelledby="other-dates">
+        <li v-for="option in dateOptions" :key="option.date">
+          <a :href="link(option.filters)">
+            {{ option.label }} · {{ option.count }} {{ option.count === 1 ? 'event' : 'events' }}
+          </a>
+        </li>
+      </ul>
+    </template>
     <div v-if="budgetOption" class="budget-option">
       <p>Lowest listed price that fits your other filters</p>
       <a :href="link(budgetOption.filters)">Set limit to {{ budgetOption.label }}</a>
@@ -230,7 +242,7 @@ async function copy() {
         Removing the price limit may include listings with unknown prices.
       </p>
     </template>
-    <p v-else-if="!budgetOption">Try a different {{ au?'date or suburb':'time or locality' }}, or increase your budget.</p>
+    <p v-else-if="!budgetOption && !dateOptions.length">Try a different {{ au?'date or suburb':'time or locality' }}, or increase your budget.</p>
     <a :href="'/'+market">Show all {{ city }} examples</a>
   </section>
   <footer>CityTau · Local preview only</footer>
@@ -252,7 +264,7 @@ async function copy() {
 .skip:focus, #listing-content:focus { outline: 3px solid #1955ca; outline-offset: 3px; }
 article > p { overflow-wrap: anywhere; }
 #share-scope { font-size: 14px; }
-.alternatives {
+.alternatives, .date-options {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -264,17 +276,17 @@ article > p { overflow-wrap: anywhere; }
 .empty a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 .budget-option p { margin-bottom: 0; }
 .budget-option a { font-weight: 700; overflow-wrap: anywhere; }
-.alternatives a {
+.alternatives a, .date-options a {
   background: #fff6e8;
   border: 1px solid #dfbd99;
   border-radius: 12px;
   padding: 10px 14px;
   color: #683914;
 }
-.alternatives a:hover { background: #ffebce; }
+.alternatives a:hover, .date-options a:hover { background: #ffebce; }
 #price-note { font-size: 14px; margin-bottom: 4px; }
 @media (max-width: 670px) {
-  .alternatives li, .alternatives a { width: 100%; }
+  .alternatives li, .alternatives a, .date-options li, .date-options a { width: 100%; }
 }
 .sponsor {
   display: flex;
