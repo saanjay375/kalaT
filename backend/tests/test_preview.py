@@ -55,6 +55,7 @@ def start_preview(dist, database, *, clock=None):
         async with httpx.AsyncClient(transport=transport, base_url=ORIGIN) as session:
             response = await session.request(method, path, **kwargs)
             assert response.headers["cache-control"] == "no-store"
+            assert response.headers["x-robots-tag"] == "noindex, nofollow"
             assert response.headers["referrer-policy"] == "no-referrer"
             assert response.headers["x-frame-options"] == "DENY"
             assert response.headers["x-content-type-options"] == "nosniff"
@@ -80,13 +81,28 @@ def test_preview_routes(local_request):
     assert local_request("GET").status_code == 405
 
 
+def test_preview_never_serves_discovery_files(dist, database):
+    for name in ("robots.txt", "sitemap.xml"):
+        (dist / name).write_text("discovery-marker")
+    request = start_preview(dist, database)
+    for prefix in ("", "/in", "/au"):
+        for name in ("robots.txt", "sitemap.xml"):
+            response = request("GET", f"{prefix}/{name}")
+            assert response.status_code == 404
+            assert "discovery-marker" not in response.text
+
+
 def test_market_pages_use_only_exact_routes(dist, database):
     (dist / "in.html").write_text("Delhi")
     (dist / "au.html").write_text("Sydney")
     request = start_preview(dist, database)
     for path, expected in [
         ("/in", "Delhi"),
+        ("/in?area=Rajinder+Nagar&max=1100&time=01%3A00", "Delhi"),
+        ("/in?id=in-04", "Delhi"),
         ("/in/?max=900&id=au-01", "Delhi"),
+        ("/au?area=Harris+Park&max=0&date=2027-02-07", "Sydney"),
+        ("/au?id=au-06", "Sydney"),
         ("/au?area=private&market=in", "Sydney"),
         ("/au/", "Sydney"),
         ("/?market=in", "preview"),
