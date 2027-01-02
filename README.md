@@ -95,6 +95,8 @@ The preview ignores invisible zero-width spaces (U+200B) in pasted area names. T
 
 When the preview cleans a link, it remembers warnings about an unavailable page, invalid filters or a missing listing across catalogue rechecks in that document. These warnings keep sponsorship hidden. Opening the cleaned results link in a fresh page starts without the old warnings. The preview retains only the warning flags for this purpose.
 
+During an automatic availability check, keyboard focus follows the correction reason, submit button or receipt if the same listing returns. A report confirmed during the check takes focus on its receipt when the submit button previously had focus. Moving away, hiding the tab or a failed catalogue read cancels restoration.
+
 On a loaded guide, press Tab and then Enter to skip the navigation and filters. Focus moves to the results heading or the selected listing without changing the link. The heading refers to any link warnings. A catalogue refresh restores focus there if the visitor has stayed on the heading.
 
 Sydney events are filtered by the date they start in Sydney. An overnight event shows both dates. The UTC offset applies to the whole range unless the clocks change, in which case both offsets appear. Events with nonzero seconds show seconds at both ends.

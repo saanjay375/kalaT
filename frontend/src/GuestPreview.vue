@@ -25,6 +25,7 @@ const {refresh, clear, wake} = catalogueCycle({
   },
   fail() {
     if (draft) draft.edit = null
+    if (correction) correction.focusTarget = ''
     failed.value = true
   },
 })
@@ -72,7 +73,10 @@ watch([catalogue, failed], () => {
   else results.value?.focusOutcome()
 }, {flush:'post'})
 
-function cancelFocus() {
+function cancelFocus(event) {
+  // Restoring the sending button is not a visitor moving away from the report.
+  if (event?.type === 'focusin' && correction?.restoring) return
+  if (correction) correction.focusTarget = ''
   focusPendingReport = false
   focusAfterCheck = false
   if (draft) draft.edit = null
@@ -90,6 +94,7 @@ function correctionFor(id) {
   if (correction?.id !== id) {
     const state = reactive({
       id, category:'', sending:false, failedCategory:'', receipt:'',
+      focusTarget:'', restoring:false,
       submitting() {
         if (correction !== state) return
         pendingReport = state
