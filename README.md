@@ -83,6 +83,8 @@ The area filter accepts differences in case and spacing within the selected mark
 
 Links can also use a single hyphen between words in an area name, such as `/au?area=harris-park` or `/in?area=old-rajinder-nagar`. An exact catalogue name takes precedence. Copied links retain the standard spelling and other applied filters.
 
+The preview ignores invisible zero-width spaces (U+200B) in pasted area names. They can occur inside a word or next to a separator. A multiword name still needs a space or a supported hyphen between words.
+
 ## When filters return no matches
 
 If removing one filter would reveal current listings, the empty results page offers that change with the matching count. Each link keeps the other applied filters. Removing the price limit can reveal unknown fees. The visitor chooses whether to change filters. When clearing the only filter would show the whole market, the existing show-all link handles that case.

@@ -34,13 +34,15 @@ export function resolveArea(market, value, areas) {
   if (!["in", "au"].includes(market) || typeof value !== "string" || !Array.isArray(areas)) {
     return "";
   }
-  const key = areaKey(value);
+  // Pasted links may contain invisible line-break opportunities inside a word.
+  const cleaned = value.replaceAll("\u200b", "");
+  const key = areaKey(cleaned);
   if (!key) return "";
   const find = target => areas.find(area => typeof area === "string" && areaKey(area) === target);
   const exact = find(key);
   if (exact) return exact;
   // Expand ASCII separators before NFKC can fold other punctuation into a hyphen.
-  const expanded = areaKey(value.replace(/(\p{L})-(?=\p{L})/gu, "$1 "));
+  const expanded = areaKey(cleaned.replace(/(\p{L})-(?=\p{L})/gu, "$1 "));
   if (expanded.includes("-")) return "";
   const label = expanded !== key && find(expanded);
   if (label) return label;

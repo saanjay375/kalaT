@@ -312,6 +312,8 @@ try {
     }
     for (const [input,canonical,count] of [
       ['/in?area=ORN&max=1300','/in?area=Old+Rajinder+Nagar&max=1300',1],
+      ['/in?area=O%E2%80%8BRN&max=1300','/in?area=Old+Rajinder+Nagar&max=1300',1],
+      ['/au?area=Har%E2%80%8Bris+Park','/au?area=Harris+Park',2],
       ['/in?area=Rajendra+Nagar','/in?area=Rajinder+Nagar',2],
       ['/au?area=+harris++park+','/au?area=Harris+Park',2],
     ]) {

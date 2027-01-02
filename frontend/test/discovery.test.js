@@ -200,6 +200,17 @@ test("area slug recovery rejects malformed separators, partial names and other m
   assert.equal(resolveArea("au", "Area-2", ["Area 2"]), "");
 });
 
+test("pasted zero-width spaces preserve area boundaries and market rules", () => {
+  assert.equal(resolveArea("in", "O\u200bR\u200bN", delhi), "Old Rajinder Nagar");
+  assert.equal(resolveArea("in", "Mukherji\u200b Nagar", delhi), "Mukherjee Nagar");
+  assert.equal(resolveArea("au", "Harris\u200b-\u200bPark", sydney), "Harris Park");
+  assert.equal(resolveArea("au", "Harris-\u200b-Park", sydney), "");
+  assert.equal(resolveArea("au", "Harris\u200bPark", sydney), "");
+  assert.equal(resolveArea("au", "O\u200bRN", ["Old Rajinder Nagar"]), "");
+  assert.equal(resolveArea("in", "O\u200bRN", ["Rajinder Nagar"]), "");
+  assert.equal(resolveArea("in", "\u200b", delhi), "");
+});
+
 test("area matching folds whitespace, case and compatibility characters", () => {
   assert.equal(resolveArea("in", "  old\tRAJENDRA  nagar ", delhi), "Old Rajinder Nagar");
   assert.equal(resolveArea("in", "\uff2f\uff32\uff2e", delhi), "Old Rajinder Nagar");
