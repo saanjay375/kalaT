@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { budgetInput, filterAlternatives, formatCost, matches, readFilters, resolveArea, searchParams, validBilling } from "../src/discovery.js";
+import { budgetInput, closingNote, filterAlternatives, formatCost, matches, readFilters, resolveArea, searchParams, validBilling } from "../src/discovery.js";
 import { examples } from "../src/examples.js";
 
 const library = {
@@ -20,6 +20,20 @@ const event = {
   priceMinor: 0,
   starts: "2028-02-29T00:15:00+11:00",
 };
+test("closing notes measure venue time left from an applied Delhi clock", () => {
+  const late = { ...library, open: "18:00", close: "02:00" };
+  assert.equal(closingNote(late, "18:00"), "From 18:00 · 8 hours until closing");
+  assert.equal(closingNote(late, "23:58"), "From 23:58 · 2 hours 2 minutes until closing");
+  assert.equal(closingNote(late, "00:59"), "From 00:59 · 1 hour 1 minute until closing");
+  assert.equal(closingNote(late, "01:59"), "From 01:59 · 1 minute until closing");
+  assert.equal(closingNote(library, "20:00"), "From 20:00 · 1 hour until closing");
+  for (const time of ["02:00", "12:00", "", "24:00", "1:59", ["01:59"]]) {
+    assert.equal(closingNote(late, time), "");
+  }
+  assert.equal(closingNote({ ...late, open: late.close }, "01:59"), "");
+  assert.equal(closingNote(event, "01:59"), "");
+});
+
 const empty = { area: "", max: "", time: "", date: "" };
 
 test("empty links have a predictable shape and omit empty keys", () => {

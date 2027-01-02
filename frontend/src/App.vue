@@ -1,6 +1,6 @@
 <script setup>
 import {onBeforeUnmount, onMounted, ref} from 'vue'
-import {budgetInput, readFilters, resolveArea, searchParams, matches, formatCost, filterAlternatives} from './discovery.js'
+import {budgetInput, closingNote, readFilters, resolveArea, searchParams, matches, formatCost, filterAlternatives} from './discovery.js'
 import {areas as marketAreas, formatEventTime, marketRoute} from './catalogue.js'
 import ListingDetails from './ListingDetails.vue'
 import ReportCorrection from './ReportCorrection.vue'
@@ -190,6 +190,9 @@ async function copy() {
       <h2 v-if="current" :ref="el => outcome = el" id="listing-content" tabindex="-1" :aria-describedby="warningIds">{{ item.name }}</h2>
       <h3 v-else><a :href="link(applied,item.id)">{{ item.name }}</a></h3>
       <p><template v-if="!au">Venue hours · </template>{{ when(item) }}</p>
+      <p v-if="!au && applied.time && item.open !== item.close" class="until-close">
+        {{ closingNote(item, applied.time) }}
+      </p>
       <p v-if="item.summary">{{ item.summary }}</p>
       <div class="features"><span v-for="feature in item.features" :key="feature">{{ feature }}</span></div>
       <b>{{ formatCost(item) }}</b>
