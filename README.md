@@ -69,7 +69,7 @@ Flags can overlap. A suppressed listing has a confirmed dispute, but other repor
 
 ## Expiry on open pages
 
-For nonempty results the catalogue sends the remaining time to the first visible deadline in `X-CityTau-Refresh-Ms`. The browser deducts request time, clears the current results at expiry and checks availability again. Browser suspension can delay timers. Returning to the page triggers a deadline check. Empty catalogues do not poll. A newly confirmed dispute takes effect at the next availability check.
+For nonempty results the catalogue sends the remaining time to the first visible deadline in `X-CityTau-Refresh-Ms`. The browser deducts request time, clears the current results at expiry and checks availability again. Browser suspension can delay timers. Focus checks the deadline. Hiding the tab clears loaded listings and cancels in-flight catalogue reads. Returning fetches a fresh catalogue before showing listings, even before expiry. A pending correction continues without automatic resubmission. Empty catalogues and failed loads stay idle on tab switches. A newly confirmed dispute takes effect at the next availability check.
 
 An automatic refresh keeps the correction form, pending submission and any receipt in memory for the same surviving detail. Leaving the page or losing that detail clears the form state. A stale response is withheld and retried once before showing Retry.
 

@@ -64,6 +64,7 @@ const copyFailed = ref(false)
 const results = current ? [current] : filtered
 document.title = (current?.name || (au ? 'Weekend events' : 'Study libraries')) + ' · ' + city + ' | CityTau'
 onBeforeUnmount(() => {
+  if (document.hidden) return
   const field = document.activeElement
   if (document.hasFocus() && (field === skip.value || field === outcome.value)) {
     draft.edit = {target:field === skip.value ? 'skip' : 'heading'}

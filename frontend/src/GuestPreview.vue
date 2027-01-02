@@ -108,7 +108,7 @@ function correctionFor(id) {
         if (correction !== state) return
         if (focusPendingReport) focusAfterCheck = 'report'
         correction = null
-        refresh()
+        if (!document.hidden && !suspended && !failed.value) refresh()
       },
     })
     correction = state
@@ -116,7 +116,23 @@ function correctionFor(id) {
   return correction
 }
 
+let suspended = false
+let departed = false
+function visibilityChanged() {
+  if (departed) return
+  if (document.hidden) {
+    cancelFocus()
+    if (suspended || failed.value || catalogue.value?.length === 0) return
+    suspended = true
+    clear()
+  } else if (suspended) {
+    suspended = false
+    refresh()
+  }
+}
+
 function leave() {
+  departed = true
   cancelFocus()
   pendingReport = null
   reportNotSent.value = false
@@ -127,7 +143,11 @@ function leave() {
 
 // A restored document can contain a listing that has since been withdrawn.
 function restore(event) {
-  if (event.persisted) refresh()
+  if (!event.persisted) return
+  departed = false
+  suspended = document.hidden
+  if (suspended) clear()
+  else refresh()
 }
 const interruptions = ['pointerdown','keydown','focusin']
 onMounted(() => {
@@ -136,8 +156,9 @@ onMounted(() => {
   window.addEventListener('pagehide', leave)
   window.addEventListener('pageshow', restore)
   window.addEventListener('focus', wake)
-  document.addEventListener('visibilitychange', wake)
-  refresh()
+  document.addEventListener('visibilitychange', visibilityChanged)
+  suspended = document.hidden
+  if (!suspended) refresh()
 })
 onUnmounted(() => {
   for (const event of interruptions) document.removeEventListener(event, cancelFocus, true)
@@ -145,7 +166,7 @@ onUnmounted(() => {
   window.removeEventListener('pagehide', leave)
   window.removeEventListener('pageshow', restore)
   window.removeEventListener('focus', wake)
-  document.removeEventListener('visibilitychange', wake)
+  document.removeEventListener('visibilitychange', visibilityChanged)
   leave()
 })
 </script>
