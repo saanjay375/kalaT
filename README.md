@@ -29,6 +29,8 @@ Opening a copied link checks the current catalogue again. If the example has dis
 
 When the entire market is empty, **Check again** requests fresh listings once. Applied filters stay in the link and unfinished edits return with the form. An empty market does not poll in the background.
 
+If the listing becomes unavailable when you submit a correction, the preview tells you the report was not sent and checks the catalogue again. **Retry** reloads listings without resubmitting the report.
+
 A zero budget finds only free options. Unknown fees are excluded with any maximum. Delhi closing times are exclusive. Sydney dates refer to the event start in local time. The example weekend is fixed for reproducible tests.
 
 City photography from Unsplash under the [Unsplash Licence](https://unsplash.com/license) · [Delhi](https://unsplash.com/photos/people-walking-on-brown-concrete-arch-during-daytime-_q0DyZcOlMY) · [Sydney](https://unsplash.com/photos/sydney-opera-house-near-body-of-water-during-daytime-JmuyB_LibRo).
