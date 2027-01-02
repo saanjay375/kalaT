@@ -77,6 +77,8 @@ Result cards show the same short description as the detail page. You can compare
 
 An open results page keeps unfinished filter edits in memory across a refresh or retry. Results and copied links use the last applied filters until you select Apply filters. Reset or leaving the page discards the draft.
 
+When a Sydney date has no matches, the preview offers the closest earlier and later start dates with visible events that match the applied suburb and budget. Each link shows the number of events starting on that Sydney calendar date. Selecting a date keeps the other applied filters.
+
 If a price limit leaves no results, the preview offers the lowest known price that satisfies all other applied filters. Choosing the suggested limit keeps those filters. The preview never changes the budget automatically. It skips unknown prices and recalculates the suggestion when the catalogue changes.
 
 Enter a plain budget or paste the amount from a card, such as `₹1,250` in Delhi or `A$12.50` in Sydney. Omit the billing unit. The form checks local currency symbols and comma grouping. Applied and shared links use plain amounts such as `max=1250` or `max=12.50`.
@@ -91,7 +93,7 @@ The area filter accepts differences in case and spacing within the selected mark
 
 Links can also use a single hyphen between words in an area name, such as `/au?area=harris-park` or `/in?area=old-rajinder-nagar`. An exact catalogue name takes precedence. Copied links retain the standard spelling and other applied filters.
 
-The preview ignores invisible zero-width spaces (U+200B) in pasted area names. They can occur inside a word or next to a separator. A multiword name still needs a space or a supported hyphen between words.
+The preview ignores zero-width spaces (U+200B) and variation selectors (U+FE00 through U+FE0F and U+E0100 through U+E01EF) in pasted area names. They can occur inside a word or next to a separator. A multiword name still needs a space or a supported hyphen between words.
 
 When the preview cleans a link, it remembers warnings about an unavailable page, invalid filters or a missing listing across catalogue rechecks in that document. These warnings keep sponsorship hidden. Opening the cleaned results link in a fresh page starts without the old warnings. The preview retains only the warning flags for this purpose.
 

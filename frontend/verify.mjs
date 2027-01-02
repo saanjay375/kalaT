@@ -363,6 +363,8 @@ try {
     for (const [input,canonical,count] of [
       ['/in?area=ORN&max=1300','/in?area=Old+Rajinder+Nagar&max=1300',1],
       ['/in?area=O%E2%80%8BRN&max=1300','/in?area=Old+Rajinder+Nagar&max=1300',1],
+      ['/in?area=O%EF%B8%8FRN&max=1300','/in?area=Old+Rajinder+Nagar&max=1300',1],
+      ['/au?area=Harris-%F3%A0%84%80Park','/au?area=Harris+Park',2],
       ['/au?area=Har%E2%80%8Bris+Park','/au?area=Harris+Park',2],
       ['/in?area=Rajendra+Nagar','/in?area=Rajinder+Nagar',2],
       ['/au?area=+harris++park+','/au?area=Harris+Park',2],
@@ -457,6 +459,25 @@ try {
     await check(0)
     await verifySponsor(page)
     await verifyBudgetOption('₹1,250 / month','/in?area=Old+Rajinder+Nagar&max=1250','in-02')
+    const nearby = page.getByRole('list',{name:'Other dates matching your filters'})
+    assert.equal(await nearby.count(),0)
+    for (const [filters,count] of [['',3],['area=Harris+Park&max=0&',1]]) {
+      const path = '/au?'+filters+'date='
+      await page.goto(url+path+'2027-02-08')
+      await nearby.waitFor()
+      const suggestion = nearby.getByRole('link')
+      assert.equal(await suggestion.count(),1)
+      assert.match(await suggestion.innerText(),new RegExp('7 Feb 2027 · '+count+(count===1?' event$':' events$')))
+      assert.ok(await suggestion.evaluate(a=>a.getBoundingClientRect().height>=44))
+      await page.getByPlaceholder('Any price').fill('9999')
+      await verifyShare(url+path+'2027-02-08')
+      assert.equal(await suggestion.getAttribute('href'),path+'2027-02-07')
+      await suggestion.press('Enter')
+      await check(count)
+      assert.equal(page.url(),url+path+'2027-02-07')
+      if (count===1) await verifySummaries(['au-06'])
+      assert.equal(await nearby.count(),0)
+    }
     for (const [query,choices,expected,budget] of [
       ['/in?area=Rajinder+Nagar&max=1000&time=01%3A00',[
         ['No price limit',1,'/in?area=Rajinder+Nagar&time=01%3A00'],
