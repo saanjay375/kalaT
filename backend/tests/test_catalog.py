@@ -101,3 +101,59 @@ def test_recurring_event():
         id="au-2", starts="2027-01-10T12:00:00+11:00", ends="2027-01-10T14:00:00+11:00"
     )
     assert len(run(EVENT, next_day)[0]) == 2
+
+
+def test_second_snapshot_refreshes_price_and_drops_unavailable_rows():
+    library = LIB | dict(price_minor=99000)
+    stale = LIB | dict(id="in-2", name="Example Annex", checked=NOW - AGE)
+    expiring = LIB | dict(id="in-3", name="Example Room", expires=NOW)
+    omitted = LIB | dict(id="in-4", name="Example Corner")
+    first, issues = run(
+        library, stale, expiring, EVENT, omitted, now=NOW - timedelta(microseconds=1)
+    )
+    assert not issues
+    assert {x.id: x.price_minor for x in first} == {
+        "in-1": 99000,
+        "in-2": None,
+        "in-3": None,
+        "in-4": None,
+        "au-1": 0,
+    }
+
+    updated = library | dict(price_minor=105000, checked=NOW)
+    cancelled = EVENT | dict(status="cancelled", checked=NOW)
+    added = LIB | dict(id="in-5", name="Example Desk", checked=NOW)
+    second, issues = run(updated, stale, expiring, cancelled, added, now=NOW)
+    assert {x.id: x.price_minor for x in second} == {"in-1": 105000, "in-5": None}
+    assert issues == [
+        Issue(2, "outside freshness window"),
+        Issue(3, "outside freshness window"),
+        Issue(4, "event unavailable"),
+    ]
+
+
+def test_sydney_repeated_hour_ends_at_second_occurrence():
+    rollback = datetime(2027, 4, 3, 16, tzinfo=UTC)
+    event = EVENT | dict(
+        checked=rollback - timedelta(days=1),
+        expires=rollback + timedelta(days=1),
+        starts="2027-04-04T02:30:00+11:00",
+        ends="2027-04-04T02:30:00+10:00",
+    )
+    end = rollback + timedelta(minutes=30)
+    assert len(run(event, now=end - timedelta(microseconds=1))[0]) == 1
+    assert run(event, now=end) == ([], [Issue(1, "event unavailable")])
+
+
+def test_sydney_skipped_hour_rejects_both_offsets():
+    jump = datetime(2027, 10, 2, 16, tzinfo=UTC)
+    event = EVENT | dict(
+        checked=jump - timedelta(days=1),
+        expires=jump + timedelta(days=1),
+        starts="2027-10-03T01:30:00+10:00",
+        ends="2027-10-03T03:30:00+11:00",
+    )
+    assert len(run(event, now=jump)[0]) == 1
+    for offset in ("+10:00", "+11:00"):
+        skipped = event | dict(starts="2027-10-03T02:00:00" + offset)
+        assert run(skipped, now=jump) == ([], [Issue(1, "invalid or incomplete")])

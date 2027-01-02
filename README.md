@@ -32,6 +32,8 @@ The proposed GitHub Actions workflow in `ci/catalog.yml` is inactive until a mai
 
 Distinct branches with identical names in one locality are held for review.
 
+For each refresh, screen the entire replacement snapshot with its own check time. Compare accepted IDs and prices with the previous result. Drop unavailable rows from the displayed set even if they were accepted earlier. Review quarantine reasons before considering any reinstatement. An event ending at the check instant is over. Sydney times use an explicit local offset to distinguish the two occurrences of a repeated hour.
+
 Private files live outside the checkout. Keep the field-level permission review and cancellation lookup URL there, under the opaque reference `evidence:<slug>`. Screen only the minimal facts in a dictionary. A reference has a syntax check, not a lookup. Never treat it as proof by itself.
 
 Collision checks use stable IDs or normalised names and localities. Events also use venue and start instant. A malformed cancellation with a recognisable series blocks its whole series pending review. Changed names or missing identity fields require separate manual resolution. Review different plans at a single library together.
