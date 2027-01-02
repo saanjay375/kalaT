@@ -31,10 +31,12 @@ const link = (filters, id) => {
 const listURL = link(applied)
 const invalidFilters = ['time','date','area','max'].some(key =>
   params.get(key) && params.get(key) !== applied[key])
-history.replaceState(null,'',link(applied,current?.id))
+const shareURL = new URL(link(applied,current?.id), location.origin).href
+history.replaceState(null,'',shareURL)
 const budget = ref(null)
 const validation = ref('')
 const share = ref('')
+const copyFailed = ref(false)
 const results = current ? [current] : filtered
 document.title = (current?.name || (au ? 'Weekend events' : 'Study libraries')) + ' · ' + city + ' | CityTau'
 function submit() {
@@ -62,10 +64,12 @@ function when(item) {
 }
 async function copy() {
   try {
-    await navigator.clipboard.writeText(location.href)
+    await navigator.clipboard.writeText(shareURL)
+    copyFailed.value = false
     share.value = 'Link copied for this preview.'
   } catch {
-    share.value = 'Copy the address from your browser to save this view.'
+    copyFailed.value = true
+    share.value = 'Copy the address below to save this view.'
   }
 }
 </script>
@@ -108,9 +112,11 @@ async function copy() {
   <div class="row">
     <a v-if="current" :href="listURL">Back to results</a>
     <h2 v-else>{{ au?'Weekend events':'Study libraries' }} <small>{{ filtered.length }}</small></h2>
-    <button @click="copy">Copy link</button>
+    <button aria-describedby="share-scope" @click="copy">Copy link</button>
   </div>
+  <p id="share-scope">Links show your selected listing and applied filters, including any budget.</p>
   <p role="status">{{ share }}</p>
+  <input v-if="copyFailed" aria-label="Preview link" readonly :value="shareURL" @focus="$event.target.select()">
   <p v-if="unknownPath">Page unavailable. Showing the {{ city }} guide.</p>
   <p v-if="invalidFilters">Some filters in this link were invalid and have been cleared.</p>
   <p v-if="invalid">This example isn’t in your results. It may no longer be available.</p>
@@ -139,3 +145,7 @@ async function copy() {
   </section>
   <footer>CityTau · Local preview only</footer>
 </template>
+
+<style scoped>
+#share-scope { font-size: 14px; }
+</style>

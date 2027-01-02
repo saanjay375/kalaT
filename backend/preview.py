@@ -104,7 +104,8 @@ def create_app(dist: Path, db: Path, clock: Callable[[], datetime] = utc_now) ->
     return app
 
 
-if __name__ == "__main__":
+def main() -> None:
+    """Serve the preview without writing visitor request URLs to access logs."""
     build = Path(__file__).resolve().parents[1] / "frontend" / "dist"
     database = Path.home() / ".citytau" / "reports.sqlite"
     uvicorn.run(
@@ -114,3 +115,7 @@ if __name__ == "__main__":
         proxy_headers=False,
         access_log=False,
     )
+
+
+if __name__ == "__main__":
+    main()

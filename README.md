@@ -12,6 +12,14 @@ Links retain the applied area, budget, local time or calendar date and selected 
 
 City photography from Unsplash under the [Unsplash Licence](https://unsplash.com/license) · [Delhi](https://unsplash.com/photos/people-walking-on-brown-concrete-arch-during-daytime-_q0DyZcOlMY) · [Sydney](https://unsplash.com/photos/sydney-opera-house-near-body-of-water-during-daytime-JmuyB_LibRo).
 
+## Preview privacy
+
+Anyone with a copied link can see its filters and selected example ID. The browser may keep them in history or on the clipboard. The link excludes correction categories, receipts and unrelated query parameters. Opening directions sends the neighbourhood and region to Google Maps. The preview suppresses the referring URL.
+
+The local queue stores the listing ID, category, first submission time in UTC, receipt ID and confirmation flag. It collects no reporter name or free text. A receipt alone gives guests no access to read or moderate reports. The documented launcher disables HTTP access logging. The preview asks clients not to cache responses. Neither control removes browser history, screenshots or copies held in backups.
+
+There is no automatic deletion. Listing expiry, market pauses and confirmed disputes do not erase the report. Restrict access to the local account and its backups. Before using real data, define retention, deletion and moderation responsibilities and keep confirmed suppression independent of report cleanup. No public submissions are enabled.
+
 ## Rehearse a market pause
 
 Set `CITYTAU_DISABLED_MARKET` to `in` or `au` before starting the local preview. Restart the preview and reload the page. The paused market has no available examples and its correction requests return 404. The other market remains usable. Both routes and all fictional assets remain in the build. Unset the variable and restart to restore access. Any other value fails startup. Keep stable, unique IDs prefixed with the matching market.
