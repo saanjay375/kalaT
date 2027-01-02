@@ -254,6 +254,42 @@ try {
     await page.getByText('No matches in this sample').waitFor()
     await check(0)
     await verifySponsor(page)
+    for (const [query,choices,expected] of [
+      ['/in?area=Rajinder+Nagar&max=1000&time=01%3A00',[
+        ['No price limit',1,'/in?area=Rajinder+Nagar&time=01%3A00'],
+      ],'in-04'],
+      ['/au?area=Harris+Park&max=0&date=2027-02-06',[
+        ['Any date',1,'/au?area=Harris+Park&max=0'],
+        ['Any suburb',2,'/au?max=0&date=2027-02-06'],
+        ['No price limit',1,'/au?area=Harris+Park&date=2027-02-06'],
+      ],'au-06'],
+    ]) {
+      await page.goto(url+query)
+      await page.getByText('No matches in this sample').waitFor()
+      await check(0)
+      await verifySponsor(page)
+      const choicesShown = page.locator('.alternatives a')
+      assert.equal(await choicesShown.count(),choices.length)
+      for (const [label,count,path] of choices) {
+        const name = label+' · '+count+(count===1?' result':' results')
+        const choice = page.getByRole('link',{name,exact:true})
+        assert.equal(await choice.getAttribute('href'),path)
+        assert.ok(await choice.evaluate(a=>a.getBoundingClientRect().height>=44))
+      }
+      await page.getByPlaceholder('Any price').fill('9999')
+      await verifyShare(url+query)
+      await choicesShown.first().press('Enter')
+      await check(1)
+      assert.equal(page.url(),url+choices[0][2])
+      assert.equal(new URL(await page.locator('article h3 a').getAttribute('href'),url)
+        .searchParams.get('id'),expected)
+      await page.goBack()
+      await page.getByText('No matches in this sample').waitFor()
+      assert.equal(page.url(),url+query)
+    }
+    await page.goto(url+'/in?max=0')
+    await page.getByText('No matches in this sample').waitFor()
+    assert.equal(await page.locator('.alternatives a').count(),0)
     await page.goto(url+'/in?area=Bad&max=-1&id=missing&notes=ignored#private')
     await page.getByText(/Some filters/).waitFor()
     await page.getByText(/This example/).waitFor()
@@ -440,6 +476,7 @@ try {
     await page.getByText('No current examples in Sydney').waitFor()
     await verifySponsor(page)
     await check(0)
+    assert.equal(await page.locator('.alternatives a').count(),0)
     assert.equal(await page.getByText('Show all Sydney examples').count(),0)
     await page.route(auCatalogue, route=>route.fulfill({headers,json:items('in-01')}),{times:1})
     await page.goto(url+'/au')

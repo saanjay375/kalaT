@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatCost, matches, readFilters, resolveArea, searchParams, validBilling } from "../src/discovery.js";
+import { filterAlternatives, formatCost, matches, readFilters, resolveArea, searchParams, validBilling } from "../src/discovery.js";
+import { examples } from "../src/examples.js";
 
 const library = {
   market: "in",
@@ -187,4 +188,39 @@ test("area resolution stays within the supplied market and avoids partial matche
   for (const value of ["", "  ", "Nagar", "Rajinder", "Old Rajinder Nagar East"]) {
     assert.equal(resolveArea("in", value, delhi), "");
   }
+});
+
+test("Delhi overnight search recovers only by dropping the cap and keeps the alias canonical", () => {
+  const area = resolveArea("in", "Rajendra Nagar", delhi);
+  const applied = Object.freeze({ ...empty, area, time: "01:00", max: "1000" });
+  const choices = filterAlternatives("in", examples, applied);
+  assert.deepEqual(choices, [{ key: "max", filters: { ...applied, max: "" }, count: 1 }]);
+  assert.deepEqual(examples.filter(row => matches(row, choices[0].filters)).map(row => row.id), ["in-04"]);
+  assert.deepEqual(filterAlternatives("in", examples, { ...applied, max: "1100" }), []);
+  assert.deepEqual(filterAlternatives("in", examples, { ...applied, time: "02:00", max: "1100" }),
+    [{ key: "time", filters: { ...empty, area, max: "1100" }, count: 1 }]);
+});
+
+test("Sydney suggests date, suburb and budget independently using only current rows", () => {
+  const applied = Object.freeze({ ...empty, area: "Harris Park", date: "2027-02-06", max: "0" });
+  const rows = Object.freeze([...examples]);
+  const choices = filterAlternatives("au", rows, applied);
+  assert.deepEqual(choices, [
+    { key: "date", filters: { ...applied, date: "" }, count: 1 },
+    { key: "area", filters: { ...applied, area: "" }, count: 2 },
+    { key: "max", filters: { ...applied, max: "" }, count: 1 },
+  ]);
+  assert.deepEqual(choices.map(({ filters }) =>
+    rows.filter(row => matches(row, filters)).map(row => row.id)
+  ), [["au-06"], ["au-01", "au-03"], ["au-02"]]);
+  const remaining = rows.filter(row => row.area !== applied.area);
+  assert.deepEqual(filterAlternatives("au", remaining, applied), [choices[1]]);
+  assert.deepEqual(filterAlternatives("au", [], applied), []);
+});
+
+test("no full reset duplicate, foreign matches or unknown fees under a cap", () => {
+  assert.deepEqual(filterAlternatives("in", examples, { ...empty, max: "0" }), []);
+  const applied = { ...empty, area: library.area, max: "0" };
+  const rows = [event, { ...library, area: "Mukherjee Nagar", priceMinor: null }];
+  assert.deepEqual(filterAlternatives("in", rows, applied), []);
 });

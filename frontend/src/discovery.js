@@ -109,3 +109,18 @@ export function matches(item, { area = "", max = "", time = "", date = "" }) {
   }
   return false;
 }
+
+// Use only visible rows. The existing reset link handles clearing the last filter.
+export function filterAlternatives(market, rows, applied) {
+  const keys = [market === "in" ? "time" : "date", "area", "max"].filter(key => applied[key]);
+  if (keys.length < 2) return [];
+  const local = rows.filter(row => row.market === market);
+  if (local.some(row => matches(row, applied))) return [];
+  const alternatives = [];
+  for (const key of keys) {
+    const filters = { ...applied, [key]: "" };
+    const count = local.filter(row => matches(row, filters)).length;
+    if (count) alternatives.push({ key, filters, count });
+  }
+  return alternatives;
+}
