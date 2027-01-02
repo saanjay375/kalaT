@@ -149,7 +149,7 @@ For monthly library fees, record `monthly_access` as `"full"` for all opening ho
 
 Conflict checks ignore standard Unicode variation selectors in names, venues and locality labels. Known Delhi locality aliases also match single hyphens in place of spaces. The comparison leaves submitted labels intact. A rejected byte or bytearray ID still flags another row with the same decoded ID for review.
 
-Use text for source URLs in both candidate records and review snapshots. The offline checker also accepts an already parsed `HttpUrl`. It rejects byte strings before URL conversion. An invalid record still counts when checking for conflicts.
+Supply original HTTP or HTTPS address text for candidate sources, review snapshots and event cancellation links. Include the scheme, two slashes and a host. Raw spaces, control characters, backslashes, user information and byte strings are rejected. Use percent encoding for spaces in paths. Candidate sources and snapshots also accept an already parsed `HttpUrl` for model round trips. A parsed object cannot reveal repairs made before submission. Invalid records still count when checking for conflicts. The offline checker never fetches these addresses.
 
 Sydney event starts and ends must fall on whole seconds. Nonzero fractions are rejected before conversion, including fractions smaller than a microsecond. An unavailable notice with an unresolved start holds the matching series for review. Checked, expiry and review timestamps retain their existing precision.
 

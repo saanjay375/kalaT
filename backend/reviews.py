@@ -1,26 +1,14 @@
 """Offline evidence matching for screened candidates. Never fetch review URLs."""
 
 from datetime import UTC, datetime
-from urllib.parse import urlsplit
 
-from pydantic import HttpUrl, TypeAdapter
+from pydantic import TypeAdapter
 
 import catalog
 
 _METADATA = {"id", "source", "rights_ref", "rights_basis", "checked", "expires"}
 _REQUIRED = {"snapshot", "fields", "reviewed", "until", "withdrawn"}
 _INSTANT = TypeAdapter(catalog.Instant)
-
-
-def _cancellation_url(value: object) -> bool:
-    if type(value) is not str or "\\" in value or any(c.isspace() for c in value):
-        return False
-    # Require an explicit authority before URL normalisation can repair missing slashes.
-    parts = urlsplit(value)
-    if parts.scheme not in ("http", "https") or not parts.hostname or "@" in parts.netloc:
-        return False
-    url = HttpUrl(value)
-    return url.username is None and url.password is None
 
 
 def matches_review(item: catalog.Library | catalog.Event, review: object, *, now: datetime) -> bool:
@@ -32,8 +20,10 @@ def matches_review(item: catalog.Library | catalog.Event, review: object, *, now
         required = _REQUIRED | {"cancellation_url"} if event else _REQUIRED
         if review.keys() != required or review["withdrawn"] is not False:
             return False
-        if event and not _cancellation_url(review["cancellation_url"]):
-            return False
+        if event:
+            if type(review["cancellation_url"]) is not str:
+                return False
+            catalog.evidence_url(review["cancellation_url"])
 
         snapshot, fields = review["snapshot"], review["fields"]
         if type(snapshot) is not dict or type(fields) is not dict:
