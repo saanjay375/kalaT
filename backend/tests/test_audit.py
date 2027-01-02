@@ -26,6 +26,45 @@ def audit(rows, reviews):
     return audit_snapshot(iter(rows), reviews, now=NOW, max_age=AGE)
 
 
+def test_unknown_monthly_access_preserves_legacy_review_coverage():
+    row = LIB | dict(monthly_access=None)
+    review = reviewed(LIB)
+    assert audit([row], {"in-1": review}) == Audit((1,), ())
+    assert not audit([row], {"in-1": reviewed(row)}).matched_rows
+    del review["fields"]["price_minor"]
+    assert not audit([row], {"in-1": review}).matched_rows
+
+
+def test_sold_out_occurrence_does_not_hide_later_dates():
+    closed = EVENT | dict(status="sold_out")
+    later = EVENT | dict(
+        id="au-2", starts="2027-01-10T12:00:00+11:00", ends="2027-01-10T14:00:00+11:00"
+    )
+    reviews = {"au-1": reviewed(closed), "au-2": reviewed(later)}
+    assert audit([closed, later], reviews) == Audit((2,), (Issue(1, "event unavailable"),))
+    assert not audit([EVENT], reviews).matched_rows
+    assert not audit([closed | dict(starts=None), later], reviews).matched_rows
+    copy = EVENT | dict(id="au-3")
+    reviews["au-3"] = reviewed(copy)
+    for rows in ([closed, copy], [copy, closed]):
+        assert audit(rows, reviews) == Audit(
+            (), tuple(Issue(i, "duplicate or conflict") for i in (1, 2))
+        )
+
+
+@pytest.mark.parametrize("access", ["full", {"slot": "8 hours per day"}])
+def test_monthly_access_needs_matching_evidence(access):
+    row = LIB | dict(monthly_access=access, price_minor=95000)
+    review = reviewed(row)
+    reviews = {"in-1": review}
+    assert audit([record.validate_python(row)], reviews) == Audit((1,), ())
+    assert not audit([row | dict(monthly_access={"slot": "Evenings"})], reviews).matched_rows
+    assert not audit([row, LIB | dict(id="in-2")], reviews).matched_rows
+    assert not audit([row], {"in-1": reviewed(LIB | dict(price_minor=95000))}).matched_rows
+    del review["fields"]["monthly_access"]
+    assert not audit([row], reviews).matched_rows
+
+
 def test_row_positions_survive_screening_and_review_failures():
     expired = LIB | dict(id="in-2", name="Other venue", expires=NOW)
     rows = [None, LIB, expired, record.validate_python(EVENT), {}]

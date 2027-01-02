@@ -86,6 +86,20 @@ def test_no_partial_acceptance_on_conflict():
     assert issues == [Issue(i, "duplicate or conflict") for i in (1, 3)]
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        dict(unit="day", monthly_access="full"),
+        dict(unit="shift", monthly_access={"slot": "Morning"}),
+        dict(monthly_access={"slot": " "}),
+        dict(monthly_access={"slot": "Morning", "full": True}),
+        dict(monthly_access="slot"),
+    ],
+)
+def test_invalid_monthly_access(change):
+    assert run(LIB | change) == ([], [Issue(1, "invalid or incomplete")])
+
+
 def test_invalid_duplicate_suppresses_same_id():
     assert not run(LIB, {"id": "in-1"})[0]
 

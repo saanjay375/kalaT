@@ -48,7 +48,10 @@ def matches_review(item: catalog.Library | catalog.Event, review: object, *, now
         canonical = item.model_dump(mode="json")
         if candidate.model_dump(mode="json") != canonical:
             return False
-        if fields.keys() != canonical.keys() - _METADATA:
+        required_fields = canonical.keys() - _METADATA
+        if isinstance(item, catalog.Library) and item.monthly_access is None:
+            required_fields.remove("monthly_access")
+        if fields.keys() != required_fields:
             return False
         if any(type(ref) is not str or ref != item.rights_ref for ref in fields.values()):
             return False

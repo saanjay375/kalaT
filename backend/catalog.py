@@ -65,12 +65,24 @@ class Candidate(BaseModel):
         return self
 
 
+class MonthlySlot(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    slot: Text
+
+
 class Library(Candidate):
     kind: Literal["library"]
     market: Literal["in"]
     currency: Literal["INR"]
     unit: Literal["day", "month", "shift"]
     hours: Text
+    monthly_access: Literal["full"] | MonthlySlot | None = None
+
+    @model_validator(mode="after")
+    def valid_access(self) -> Self:
+        if self.monthly_access is not None and self.unit != "month":
+            raise ValueError("monthly access requires monthly billing")
+        return self
 
 
 class Event(Candidate):
@@ -82,7 +94,7 @@ class Event(Candidate):
     organiser: Text
     starts: Instant
     ends: Instant
-    status: Literal["scheduled", "cancelled", "disputed"]
+    status: Literal["scheduled", "cancelled", "disputed", "sold_out"]
 
     @model_validator(mode="after")
     def valid_event(self) -> Self:
@@ -160,7 +172,7 @@ def screen(rows: Iterable[object], *, now: datetime, max_age: timedelta):
         if isinstance(identifier, str):
             ids[identifier.strip()] += 1
         try:
-            # Even an incomplete cancellation must suppress another copy of the occurrence.
+            # Even an incomplete notice must suppress another copy of the occurrence.
             model = EventIdentity if raw.get("market") == "au" else Identity
             keys[row] = key(model.model_validate(raw))
             identities[keys[row]] += 1
@@ -168,7 +180,7 @@ def screen(rows: Iterable[object], *, now: datetime, max_age: timedelta):
                 raise ValueError("invalid id")
             parsed[row] = record.validate_python(raw)
         except (ValueError, OverflowError):
-            # Broken cancellation notices may identify a series but not an occurrence.
+            # Broken notices may identify a series but not an occurrence.
             if raw.get("market") == "au" and raw.get("status") != "scheduled":
                 try:
                     unresolved.add(key(Identity.model_validate(raw)))
