@@ -89,3 +89,16 @@ From `backend` run `uv sync --locked`, then `uv run pytest`, `uv run ruff check`
 Pass a complete batch of dictionaries to `catalog.screen` with an offset-aware clock and a positive maximum age. See the fictional records in `backend/tests/test_catalog.py`. The result contains candidate models and quarantine row numbers with reasons. Recheck before display. Review duplicates together. Times use explicit offsets, with event times in Sydney local time. Unknown prices use null. Zero means free. Amounts are integer minor currency units.
 
 Keep source material, evidence, identifiers for real people, reports and operational records outside this repository in private storage. Use synthetic fixtures only. A rights reference must identify a private review covering each field, its provenance and permitted uses. Screening cannot establish permission, confirm a business contact or verify a venue. No record is approved for public use by this library. Do not expose the internal models directly through a public API.
+
+### Comparing a snapshot with private reviews
+
+From `backend`, call `audit.audit_snapshot(rows, reviews_by_id, now=clock, max_age=window)` in memory. Supply the complete candidate snapshot, including cancellations and conflicting records. The audit screens all rows before matching reviews. It returns one-based matched row numbers and issues without copying listing values into the result.
+
+Key the separate review dictionary by listing ID. Each value contains the following fields.
+
+- `snapshot` holds a separate copy of the candidate dictionary as reviewed. Normalised model values must still match, including the source, rights basis, reference, price and check dates.
+- `fields` maps every candidate field except `id`, `source`, `rights_ref`, `rights_basis`, `checked` and `expires` to the candidate's evidence reference. Include fields whose value is unknown. This format supports one evidence record covering all those fields.
+- `reviewed` and `until` are offset-aware timestamps. The review must be at least as recent as the candidate check, and the end is exclusive. Set `withdrawn` to the Boolean `false` only while the review remains in effect.
+- Events require a `cancellation_url` using HTTP or HTTPS without credentials. Omit this key for libraries.
+
+See `tests/test_audit.py` for fictional examples. Keep the underlying field-by-field evidence private. This consistency check cannot establish that a review is genuine or a URL is current. It does not fetch URLs, update the preview or authorise publication.
