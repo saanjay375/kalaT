@@ -4,6 +4,7 @@ import {examples} from './src/examples.js'
 import {readdir,readFile} from 'node:fs/promises'
 import {verifyCollection} from './checks/collection.mjs'
 import {verifyAttribution} from './checks/journeys.mjs'
+import {verifyReopen} from './checks/reopen.mjs'
 
 const url = process.env.PREVIEW_URL
 assert.match(url ?? '', /^http:\/\/127\.0\.0\.1:\d+$/, 'Run backend/verify_ui.py')
@@ -199,6 +200,13 @@ try {
     for (const market of ['in','au']) await keyboardJourney(browser,market,width)
   }
   for (const width of [375,1280]) {
+    const recipient = await browser.newPage({viewport:{width,height:840},serviceWorkers:'block'})
+    try {
+      await verifyReopen(recipient,url)
+      console.log('Reopened links passed at',width)
+    } finally {
+      await recipient.close()
+    }
     const page = await browser.newPage({viewport:{width,height:840}, timezoneId:'America/Los_Angeles'})
     page.setDefaultTimeout(4000)
     const errors = []
@@ -333,11 +341,11 @@ try {
     assert.equal(await page.locator('.alternatives a').count(),0)
     await page.goto(url+'/in?area=Bad&max=-1&id=missing&notes=ignored#private')
     await page.getByText(/Some filters/).waitFor()
-    await page.getByText(/This example/).waitFor()
+    await page.getByText(/This example isn/).waitFor()
     await verifySponsor(page)
     await verifyShare(url+'/in',copyResults)
     await page.goto(url+'/in?area=Rajinder+Nagar&id=in-01')
-    await page.getByText(/This example/).waitFor()
+    await page.getByText(/This example isn/).waitFor()
     await check(2)
     await verifyShare(url+'/in?area=Rajinder+Nagar',copyResults)
     await page.goto(url+'/in?max=-1')
@@ -511,7 +519,7 @@ try {
     await page.route(url+'/api/reports', route=>route.fulfill({status:404}))
     await issue.selectOption('hours')
     await send.click()
-    await page.getByText(/This example/).waitFor()
+    await page.getByText(/This example isn/).waitFor()
     await verifySponsor(page)
     await check(1)
     await page.getByPlaceholder('Any price').fill('123')
@@ -645,7 +653,7 @@ try {
     assert.equal(await receipt.innerText(),savedReceipt)
     assert.equal(reports,1)
     await advance()
-    await page.getByText(/This example/).waitFor()
+    await page.getByText(/This example isn/).waitFor()
     assert.equal(await receipt.count(),0)
     await verifyShare(url+'/au',copyResults)
 
