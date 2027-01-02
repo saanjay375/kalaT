@@ -33,6 +33,8 @@ If the listing becomes unavailable when you submit a correction, the preview tel
 
 If the connection drops before a receipt arrives, the report may already be saved. Submit again with the same listing and reason while the listing is available. The server returns the existing receipt if it saved the first request. The browser does not retry automatically.
 
+Changing the reason after an unconfirmed submission keeps a warning visible and identifies the original reason to retry. Submitting a different reason reports a separate issue. Changing the selection alone sends nothing. The browser rejects redirects on report submissions.
+
 A zero budget finds only free options. Unknown fees are excluded with any maximum. Delhi closing times are exclusive. Sydney dates refer to the event start in local time. The example weekend is fixed for reproducible tests.
 
 City photography from Unsplash under the [Unsplash Licence](https://unsplash.com/license) · [Delhi](https://unsplash.com/photos/people-walking-on-brown-concrete-arch-during-daytime-_q0DyZcOlMY) · [Sydney](https://unsplash.com/photos/sydney-opera-house-near-body-of-water-during-daytime-JmuyB_LibRo).

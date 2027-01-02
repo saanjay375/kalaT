@@ -2,7 +2,15 @@
 import { nextTick, ref, toRefs, watch } from 'vue'
 
 const props = defineProps({ state: { type: Object, required: true } })
-const { category, sending, failed, receipt } = toRefs(props.state)
+const { category, sending, failedCategory, receipt } = toRefs(props.state)
+const reasons = {
+  price: 'Price',
+  hours: 'Hours or time',
+  location: 'Location',
+  contact: 'Contact details',
+  unavailable: 'No longer available',
+  other: 'Other',
+}
 const confirmation = ref(null)
 const submitButton = ref(null)
 
@@ -17,12 +25,14 @@ async function submit() {
   submitButton.value.focus()
   props.state.submitting()
   sending.value = true
-  failed.value = false
+  const reason = category.value
+  failedCategory.value = ''
   try {
     const response = await fetch('/api/reports', {
       method: 'POST',
+      redirect: 'error',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ listing_id: props.state.id, category: category.value }),
+      body: JSON.stringify({ listing_id: props.state.id, category: reason }),
       signal: AbortSignal.timeout(10000),
     })
     if (response.status === 404) {
@@ -34,7 +44,7 @@ async function submit() {
     if (typeof reference !== 'string' || !/^[a-f0-9]{32}$/.test(reference)) throw new Error()
     receipt.value = reference
   } catch {
-    failed.value = true
+    failedCategory.value = reason
   } finally {
     props.state.settled()
     sending.value = false
@@ -46,19 +56,18 @@ async function submit() {
   <section aria-label="Report a correction">
     <form v-if="!receipt" @submit.prevent="submit">
       <label>What needs correcting?
-        <select v-model="category" :disabled="sending" required @change="failed = false">
+        <select v-model="category" :disabled="sending" required>
           <option value="" disabled>Select a reason</option>
-          <option value="price">Price</option>
-          <option value="hours">Hours or time</option>
-          <option value="location">Location</option>
-          <option value="contact">Contact details</option>
-          <option value="unavailable">No longer available</option>
-          <option value="other">Other</option>
+          <option v-for="(label, code) in reasons" :key="code" :value="code">{{ label }}</option>
         </select>
       </label>
       <button ref="submitButton" aria-describedby="report-storage" class="primary" :aria-disabled="sending">{{ sending ? 'Sending…' : 'Report correction' }}</button>
     </form>
-    <p v-if="failed" role="alert">We couldn’t confirm your report. Send it again with the same reason. Repeat reports share one receipt.</p>
+    <p v-if="failedCategory && failedCategory !== category" role="alert">
+      Your previous report may already be saved. Select “{{ reasons[failedCategory] }}” to retry it.
+      Sending with a different reason reports a separate issue.
+    </p>
+    <p v-else-if="failedCategory" role="alert">We couldn’t confirm your report. Send it again with the same reason. Repeat reports share one receipt.</p>
     <div role="status">
       <p v-if="receipt" ref="confirmation" tabindex="-1">Report received. Reference {{ receipt }}</p>
     </div>
