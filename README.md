@@ -10,6 +10,8 @@ The browser requests visible fictional listings from `GET /api/catalogue/in` or 
 
 Links retain the applied area, budget, local time or calendar date. Only links copied from a current detail page include the selected example. If the requested example is unavailable or outside the filters, **Copy results link** shares the results instead.
 
+Opening a copied link checks the current catalogue again. If the example has disappeared, the page keeps the applied filters and explains that the example is unavailable. If the catalogue cannot load, use **Retry** to check the original link again.
+
 A zero budget finds only free options. Unknown fees are excluded with any maximum. Delhi closing times are exclusive. Sydney dates refer to the event start in local time. The example weekend is fixed for reproducible tests.
 
 City photography from Unsplash under the [Unsplash Licence](https://unsplash.com/license) · [Delhi](https://unsplash.com/photos/people-walking-on-brown-concrete-arch-during-daytime-_q0DyZcOlMY) · [Sydney](https://unsplash.com/photos/sydney-opera-house-near-body-of-water-during-daytime-JmuyB_LibRo).
