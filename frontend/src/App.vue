@@ -1,6 +1,6 @@
 <script setup>
 import {reactive, ref} from 'vue'
-import {readFilters, searchParams, matches, formatCost} from './discovery.js'
+import {readFilters, resolveArea, searchParams, matches, formatCost} from './discovery.js'
 import {examples} from './examples.js'
 import ListingDetails from './ListingDetails.vue'
 import ReportCorrection from './ReportCorrection.vue'
@@ -15,10 +15,10 @@ const market = au ? 'au' : 'in'
 const city = au ? 'Sydney' : 'Delhi'
 const catalogue = examples.filter(item => item.market === market)
 const areas = [...new Set(catalogue.map(item => item.area))].sort()
-const rows = catalogue.filter(item => props.available.has(item.id))
 const params = new URLSearchParams(location.search)
 const applied = readFilters(market, params)
-if (!areas.includes(applied.area)) applied.area = ''
+applied.area = resolveArea(market, applied.area, areas)
+const rows = catalogue.filter(item => props.available.has(item.id))
 const form = reactive({...applied})
 const filtered = rows.filter(item => matches(item, applied))
 const current = filtered.find(item => item.id === params.get('id'))
@@ -29,7 +29,8 @@ const link = (filters, id) => {
   return '/' + market + (query.size ? '?' + query : '')
 }
 const listURL = link(applied)
-const invalidFilters = ['time','date','area','max'].some(key =>
+const invalidArea = !!params.get('area') && !applied.area
+const invalidFilters = invalidArea || ['time','date','max'].some(key =>
   params.get(key) && params.get(key) !== applied[key])
 const showSponsor = import.meta.env.VITE_SHOW_SPONSOR !== '0' && filtered.length > 0 &&
   !current && !invalid && !unknownPath && !invalidFilters

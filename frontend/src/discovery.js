@@ -15,6 +15,31 @@ function priceLimit(value) {
   return Number.isSafeInteger(minor) ? minor : null;
 }
 
+const delhiAliases = new Map([
+  ["rajendra nagar", "rajinder nagar"],
+  ["old rajendra nagar", "old rajinder nagar"],
+  ["orn", "old rajinder nagar"],
+  ["rajender nagar", "rajinder nagar"],
+  ["old rajender nagar", "old rajinder nagar"],
+  ["mukerjee nagar", "mukherjee nagar"],
+  ["mukherji nagar", "mukherjee nagar"],
+]);
+
+function areaKey(value) {
+  return value.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
+}
+
+// Use the selected market's complete area list, including temporarily empty areas.
+export function resolveArea(market, value, areas) {
+  if (!["in", "au"].includes(market) || typeof value !== "string" || !Array.isArray(areas)) {
+    return "";
+  }
+  const key = areaKey(value);
+  if (!key) return "";
+  const target = market === "in" ? delhiAliases.get(key) ?? key : key;
+  return areas.find(area => typeof area === "string" && areaKey(area) === target) ?? "";
+}
+
 export function readFilters(market, params) {
   const area = params.get("area") ?? "";
   const max = params.get("max") ?? "";

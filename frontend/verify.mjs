@@ -189,6 +189,25 @@ try {
     await page.getByText(/Page unavailable/).waitFor()
     await verifySponsor(page)
     assert.equal(page.url(),url+'/au')
+    for (const [input,canonical,count] of [
+      ['/in?area=ORN&max=1300','/in?area=Old+Rajinder+Nagar&max=1300',1],
+      ['/in?area=Rajendra+Nagar','/in?area=Rajinder+Nagar',2],
+      ['/au?area=+harris++park+','/au?area=Harris+Park',2],
+    ]) {
+      await page.goto(url+input)
+      await check(count)
+      assert.equal(await page.getByText(/Some filters/).count(),0)
+      await verifyShare(url+canonical)
+    }
+    await page.goto(url+'/in?area=ORN&max=-1')
+    await page.getByText(/Some filters/).waitFor()
+    await check(2)
+    await verifySponsor(page)
+    await verifyShare(url+'/in?area=Old+Rajinder+Nagar')
+    await page.goto(url+'/in?area=ORN&max=0')
+    await page.getByText('No matches in this sample').waitFor()
+    await check(0)
+    await verifySponsor(page)
     await page.goto(url+'/in?area=Bad&max=-1&id=missing&notes=ignored#private')
     await page.getByText(/Some filters/).waitFor()
     await page.getByText(/This example/).waitFor()

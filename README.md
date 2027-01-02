@@ -38,6 +38,10 @@ The queue counts open receipts and distinct affected listings separately. It inc
 
 Flags can overlap. A suppressed listing has a confirmed dispute, but other reports about it remain open. Paused, missing and expired listings also stay in the backlog. A clock flag calls for checking timestamps. Age is elapsed seconds since the first report, with no business-day deadline implied. Use `show` to review a closed case and its available history.
 
+## Locality links
+
+The area filter accepts differences in case and spacing within the selected market. Delhi also recognises the catalogue's spelling variants and ORN for Old Rajinder Nagar. Rajinder Nagar stays separate. Shared links use the catalogue name. A recognised area with no available matches keeps its filter. An unknown area clears the locality filter with a warning.
+
 ## Comparing prices
 
 The preview compares Delhi libraries in INR per month and Sydney events in AUD per person. Each fixture must declare its currency and unit, even for free or unknown prices. Use integer paise or cents, zero for free and null for unknown. A budget excludes unknown prices. The build rejects unsupported billing, and the guest filter also excludes it. The catalogue can screen daily, shift and group offers separately. Leave them out of this preview until visitors can select matching budget units.
