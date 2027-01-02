@@ -52,6 +52,27 @@ def test_sold_out_occurrence_does_not_hide_later_dates():
         )
 
 
+@pytest.mark.parametrize("fraction", ["001", "0000001"])
+def test_fractional_cancellation_blocks_reviewed_occurrence_in_both_orders(fraction):
+    cancellation = EVENT | dict(
+        id="au-2", status="cancelled", starts=f"2027-01-09T12:00:00.{fraction}+11:00"
+    )
+    reviews = {"au-1": reviewed(EVENT)}
+    assert audit([EVENT, cancellation], reviews) == Audit(
+        (), (Issue(1, "duplicate or conflict"), Issue(2, "invalid or incomplete"))
+    )
+    assert audit([cancellation, EVENT], reviews) == Audit(
+        (), (Issue(1, "invalid or incomplete"), Issue(2, "duplicate or conflict"))
+    )
+
+
+@pytest.mark.parametrize("field", ["starts", "ends"])
+@pytest.mark.parametrize("fraction", ["001", "0000001"])
+def test_fractional_event_times_fail_even_with_matching_evidence(field, fraction):
+    row = EVENT | {field: EVENT[field].replace("+11:00", f".{fraction}+11:00")}
+    assert audit([row], {"au-1": reviewed(row)}) == Audit((), (Issue(1, "invalid or incomplete"),))
+
+
 @pytest.mark.parametrize("access", ["full", {"slot": "8 hours per day"}])
 def test_monthly_access_needs_matching_evidence(access):
     row = LIB | dict(monthly_access=access, price_minor=95000)

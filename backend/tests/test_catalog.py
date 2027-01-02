@@ -197,6 +197,17 @@ def test_second_snapshot_refreshes_price_and_drops_unavailable_rows():
     ]
 
 
+@pytest.mark.parametrize("field", ["starts", "ends"])
+def test_event_precision_does_not_change_freshness_clocks(field):
+    point = datetime.fromisoformat(EVENT[field])
+    assert not run(EVENT | {field: point.replace(microsecond=1)})[0]
+    expiry = NOW + timedelta(microseconds=1)
+    row = EVENT | {field: point.isoformat(timespec="milliseconds"), "expires": expiry}
+    accepted, issues = run(row)
+    assert not issues and accepted[0].expires == expiry
+    assert run(row, now=expiry) == ([], [Issue(1, "outside freshness window")])
+
+
 def test_sydney_repeated_hour_ends_at_second_occurrence():
     rollback = datetime(2027, 4, 3, 16, tzinfo=UTC)
     event = EVENT | dict(
