@@ -2,8 +2,11 @@
 import { computed } from 'vue'
 import { listingDetails } from './details.js'
 
-const props = defineProps({ item: { type: Object, required: true } })
-const details = computed(() => listingDetails(props.item))
+const props = defineProps({
+  item: { type: Object, required: true },
+  catalogue: { type: Array, required: true },
+})
+const details = computed(() => listingDetails(props.item, props.catalogue))
 const dateFormat = new Intl.DateTimeFormat('en-AU', {
   timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric',
 })

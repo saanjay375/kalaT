@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
+import {examples} from './src/examples.js'
+import {readdir,readFile} from 'node:fs/promises'
 import {verifyCollection} from './checks/collection.mjs'
 import {verifyAttribution} from './checks/journeys.mjs'
 
@@ -180,6 +182,16 @@ async function keyboardJourney(browser, market, width) {
 let browser
 try {
   browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || undefined})
+  const assets = new URL('./dist/assets/',import.meta.url)
+  const scripts = (await readdir(assets)).filter(name=>name.endsWith('.js'))
+  assert.ok(scripts.length)
+  for (const name of scripts) {
+    const code = await readFile(new URL(name,assets),'utf8')
+    for (const item of examples) {
+      assert.ok(!code.includes(item.summary) && !code.includes(item.name.split(' · ').at(-1)),
+        'Unexpected fixture text in browser asset')
+    }
+  }
   await verifyMarketPages(browser)
   await verifyCollection(browser,url)
   await verifyAttribution(browser,url)
@@ -355,13 +367,15 @@ try {
     await page.unroute(url+'/**/*.js')
     await page.getByText('try again').click()
     await check(6)
-    await page.route(url+'/api/available', route=>route.abort(),{times:1})
+    const auCatalogue = url+'/api/catalogue/au'
+    const items = id => ({items:examples.filter(item=>item.id===id)})
+    await page.route(auCatalogue, route=>route.abort(),{times:1})
     await page.goto(url+'/au?id=au-01&notes=ignored#private')
     await page.getByText(/Couldn’t load listings/).waitFor()
     assert.equal(await page.locator('article').count(),0)
     let release
     const pending = new Promise(resolve=>{ release=resolve })
-    await page.route(url+'/api/available', async route=>{
+    await page.route(auCatalogue, async route=>{
       await pending
       await route.continue()
     },{times:1})
@@ -398,7 +412,7 @@ try {
     await verifyReportPrivacy(url+'/au?id=au-01')
     await page.reload()
     await map.waitFor()
-    await page.route(url+'/api/available', route=>route.fulfill({json:{ids:['au-02']}}))
+    await page.route(auCatalogue, route=>route.fulfill({json:items('au-02')}))
     await page.route(url+'/api/reports', route=>route.fulfill({status:404}))
     await issue.selectOption('hours')
     await send.click()
@@ -416,7 +430,7 @@ try {
     await page.locator('article h3 a').click()
     const detailName = await page.locator('article h2').innerText()
     assert.ok((await page.title()).includes(detailName))
-    await page.route(url+'/api/available', route=>route.fulfill({json:{ids:[]}}))
+    await page.route(auCatalogue, route=>route.fulfill({json:{items:[]}}))
     const restoredTitle = await page.evaluate(()=>{
       window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
       return document.title
@@ -426,7 +440,11 @@ try {
     await verifySponsor(page)
     await check(0)
     assert.equal(await page.getByText('Show all Sydney examples').count(),0)
-    await page.route(url+'/api/available', route=>route.fulfill({json:{ids:['in-01']}}))
+    await page.route(auCatalogue, route=>route.fulfill({json:items('in-01')}),{times:1})
+    await page.goto(url+'/au')
+    await page.getByRole('button',{name:'Retry'}).waitFor()
+    await check(0)
+    await page.route(url+'/api/catalogue/in', route=>route.fulfill({json:items('in-01')}))
     await page.goto(url+'/au')
     await page.getByText('No current examples in Sydney').waitFor()
     await verifySponsor(page)

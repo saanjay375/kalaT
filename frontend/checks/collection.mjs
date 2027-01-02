@@ -20,7 +20,7 @@ async function prepareMarket(context, url, market, assets) {
     const target = request.url()
     const kind = request.resourceType()
     const document = kind === 'document' && target === expectedDocument
-    const available = kind === 'fetch' && target === url + '/api/available'
+    const available = kind === 'fetch' && target === url + '/api/catalogue/' + market
     const asset = assets.has(target) && ['script','stylesheet','image'].includes(kind)
     if (request.method() !== 'GET' || request.postData() !== null ||
         !(document || available || asset)) {

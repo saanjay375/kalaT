@@ -1,24 +1,23 @@
 <script setup>
 import {reactive, ref} from 'vue'
 import {readFilters, resolveArea, searchParams, matches, formatCost} from './discovery.js'
-import {examples} from './examples.js'
+import {areas as marketAreas, marketForPath} from './catalogue.js'
 import ListingDetails from './ListingDetails.vue'
 import ReportCorrection from './ReportCorrection.vue'
 
-const props = defineProps({ available: { type: Set, required: true } })
+const props = defineProps({ catalogue: { type: Array, required: true } })
 const emit = defineEmits(['refresh'])
 
 const path = location.pathname.replace(/\/$/, '')
 const unknownPath = !['','/in','/au'].includes(path)
-const au = path === '/au' || path.startsWith('/au/')
-const market = au ? 'au' : 'in'
+const market = marketForPath(path)
+const au = market === 'au'
 const city = au ? 'Sydney' : 'Delhi'
-const catalogue = examples.filter(item => item.market === market)
-const areas = [...new Set(catalogue.map(item => item.area))].sort()
+const areas = marketAreas[market]
 const params = new URLSearchParams(location.search)
 const applied = readFilters(market, params)
 applied.area = resolveArea(market, applied.area, areas)
-const rows = catalogue.filter(item => props.available.has(item.id))
+const rows = props.catalogue
 const form = reactive({...applied})
 const filtered = rows.filter(item => matches(item, applied))
 const current = filtered.find(item => item.id === params.get('id'))
@@ -138,7 +137,7 @@ async function copy() {
       <p v-if="current">{{ item.summary }}</p>
       <div class="features"><span v-for="feature in item.features" :key="feature">{{ feature }}</span></div>
       <b>{{ formatCost(item) }}</b>
-      <ListingDetails v-if="current" :item="item" />
+      <ListingDetails v-if="current" :item="item" :catalogue="rows" />
       <ReportCorrection v-if="current" :listing-id="item.id" @unavailable="emit('refresh')" />
     </article>
   </div>

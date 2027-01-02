@@ -264,3 +264,148 @@ def test_require_market_prefix(dist, database):
     with pytest.raises(ValueError, match="listing IDs"):
         create_app(dist, database)
     assert not database.exists()
+
+
+LIBRARY = dict(
+    id="in-01",
+    market="in",
+    name="Demo \u00b7 library",
+    area="Rajinder Nagar",
+    summary="Demo",
+    features=["Desk", "Lights"],
+    priceMinor=None,
+    currency="INR",
+    unit="month",
+    open="09:00",
+    close="18:00",
+)
+EVENT = dict(
+    id="au-01",
+    market="au",
+    name="Demo \u00b7 event",
+    area="Parramatta",
+    summary="Demo",
+    features=["Family", "Outdoors"],
+    priceMinor=0,
+    currency="AUD",
+    unit="person",
+    starts="2027-01-02T11:00:00+11:00",
+    ends="2027-01-02T12:00:00+11:00",
+)
+
+
+@pytest.fixture
+def catalogue(dist):
+    expiry = (NOW + timedelta(days=1)).isoformat()
+    metadata = {
+        "in-01": {"expires": expiry},
+        "au-01": {"expires": expiry, "ends": EVENT["ends"]},
+        "in-02": {"expires": expiry},
+    }
+    (dist / "listings.json").write_text(json.dumps(metadata))
+    items = [dict(LIBRARY, id="in-02", priceMinor=120000), EVENT, LIBRARY]
+    (dist / "fixtures.json").write_text(json.dumps(items))
+    return items, metadata
+
+
+def test_catalogue_filters_before_delivery(dist, database, catalogue):
+    items, metadata = catalogue
+    request = start_preview(dist, database)
+    assert request("GET", "/fixtures.json").status_code == 404
+    assert request("GET", "/api/catalogue/other").status_code == 404
+    assert request("GET", "/api/catalogue/in?market=au").json() == {"items": [items[0], LIBRARY]}
+    assert request("GET", "/api/catalogue/au").json() == {"items": [EVENT]}
+    cutoff = NOW + timedelta(hours=1)
+    assert request("GET", "/api/catalogue/au", now=cutoff).json() == {"items": []}
+    assert request("GET", "/api/catalogue/in", now=NOW + timedelta(days=1)).json() == {"items": []}
+
+    receipt = request("POST", headers=HEADERS, json=REPORT).json()["reference"]
+    assert request("GET", "/api/catalogue/au").json() == {"items": [EVENT]}
+    CorrectionStore(database, metadata).confirm_dispute(receipt)
+    assert request("GET", "/api/catalogue/au").json() == {"items": []}
+    assert request("GET", "/api/catalogue/in").json() == {"items": [items[0], LIBRARY]}
+
+
+@pytest.mark.parametrize("paused", ["in", "au"])
+def test_catalogue_market_pause(dist, database, catalogue, paused, monkeypatch):
+    monkeypatch.setenv("CITYTAU_DISABLED_MARKET", paused)
+    request = start_preview(dist, database)
+    assert request("GET", "/api/catalogue/" + paused).json() == {"items": []}
+    active = "au" if paused == "in" else "in"
+    expected = [item for item in catalogue[0] if item["market"] == active]
+    assert request("GET", "/api/catalogue/" + active).json() == {"items": expected}
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"extra": "private"},
+        {"market": "in"},
+        {"id": "in-02"},
+        {"id": "au-09"},
+        {"features": ["Family", 12]},
+        {"features": "Family"},
+        {"features": ["Family"]},
+        {"features": ["Family", "Family"]},
+        {"features": ["Family", "Outdoors", "Other"]},
+        {"features": ["Family", "a" * 21]},
+        {"features": ["Family", "\U0001f600" * 11]},
+        {"features": ["Family", "www.example.org"]},
+        {"summary": "Contact sample@example.org"},
+        {"summary": "HTTPS://example.org"},
+        {"summary": "1234567"},
+        {"name": "Example"},
+        {"name": "Demo \u00b7  extra space"},
+        {"area": "Rajinder Nagar"},
+        {"name": " "},
+        {"area": None},
+        {"summary": {}},
+        {"currency": "INR"},
+        {"unit": "group"},
+        {"priceMinor": True},
+        {"priceMinor": 2**53},
+        {"priceMinor": -1},
+        {"ends": "2027-01-02T13:00:00+11:00"},
+        {"starts": "2027-01-02T09:00:00+10:00"},
+        {"starts": "2027-01-02T11:00:00.123456+11:00"},
+        {"starts": EVENT["ends"]},
+    ],
+)
+def test_bad_catalogue_fails_closed(dist, database, catalogue, change):
+    items, _ = catalogue
+    items[1] = EVENT | change
+    (dist / "fixtures.json").write_text(json.dumps(items))
+    request = start_preview(dist, database)
+    for market in ("in", "au"):
+        response = request("GET", "/api/catalogue/" + market)
+        assert response.status_code == 503
+        assert response.json() == {"detail": "Catalogue unavailable"}
+
+
+@pytest.mark.parametrize("content", [None, "private", "{}", "[]"])
+def test_missing_or_incomplete_catalogue(dist, database, content):
+    if content is not None:
+        (dist / "fixtures.json").write_text(content)
+    request = start_preview(dist, database)
+    response = request("GET", "/api/catalogue/au")
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Catalogue unavailable"}
+    assert request("GET", "/api/available").json() == {"ids": ["au-01"]}
+
+
+def test_catalogue_rejects_bad_id_even_when_index_matches(dist, database, catalogue):
+    items, metadata = catalogue
+    items[0]["id"] = "in-123"
+    metadata["in-123"] = metadata.pop("in-02")
+    (dist / "listings.json").write_text(json.dumps(metadata))
+    (dist / "fixtures.json").write_text(json.dumps(items))
+    assert start_preview(dist, database)("GET", "/api/catalogue/in").status_code == 503
+
+
+def test_reject_invalid_event_metadata_before_opening_store(dist, database, catalogue):
+    _, metadata = catalogue
+    metadata["au-01"] = None
+    (dist / "listings.json").write_text(json.dumps(metadata))
+    with pytest.raises(ValueError, match="Invalid listing metadata"):
+        start_preview(dist, database)
+    assert not database.exists()
