@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { areas, marketForPath, parseCatalogue } from '../src/catalogue.js'
+import { areas, marketForPath, marketRoute, parseCatalogue } from '../src/catalogue.js'
 import { examples } from '../src/examples.js'
 import { matches, resolveArea } from '../src/discovery.js'
 
@@ -10,6 +10,30 @@ const event = examples.find(item => item.market === 'au')
 test('selects one market per route, preserving the preview fallback', () => {
   for (const path of ['/au','/au/','/au/missing']) assert.equal(marketForPath(path),'au')
   for (const path of ['/','/in','/in/','/missing','/australia']) assert.equal(marketForPath(path),'in')
+})
+
+test('one ASCII decoding pass recognises exact markets and one trailing slash', () => {
+  for (const [market,paths] of [
+    ['in',['/','/in','/in/','/%69n','/i%6E%2F','/%69%6e/']],
+    ['au',['/au','/au/','/%61u','/a%75/','/%61%75%2f']],
+  ]) {
+    for (const path of paths) {
+      assert.deepEqual(marketRoute(path),{market,unknownPath:false},path)
+      assert.equal(marketForPath(path),market,path)
+    }
+  }
+})
+
+test('malformed suffixes and extra separators stay unknown in their own market', () => {
+  for (const [market,paths] of [
+    ['in',['','//','/in//','/in%2Fau','/i%6e/%ZZ','/%2561u','/au%252F','/australia']],
+    ['au',['/au//','/au%2F/in','/%61u%2Fin','/a%75/%','/%61u/%FF','/au/%252F']],
+  ]) {
+    for (const path of paths) {
+      assert.deepEqual(marketRoute(path),{market,unknownPath:true},path)
+      assert.equal(marketForPath(path),market,path)
+    }
+  }
 })
 
 test('full, partial and empty catalogues keep canonical areas even after withdrawal', () => {

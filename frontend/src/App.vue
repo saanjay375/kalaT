@@ -1,7 +1,7 @@
 <script setup>
 import {onBeforeUnmount, onMounted, ref} from 'vue'
 import {readFilters, resolveArea, searchParams, matches, formatCost, filterAlternatives} from './discovery.js'
-import {areas as marketAreas, marketForPath} from './catalogue.js'
+import {areas as marketAreas, marketRoute} from './catalogue.js'
 import ListingDetails from './ListingDetails.vue'
 import ReportCorrection from './ReportCorrection.vue'
 
@@ -15,9 +15,7 @@ const props = defineProps({
   draftFor: { type: Function, required: true },
 })
 
-const path = location.pathname.replace(/\/$/, '')
-const unknownPath = !['','/in','/au'].includes(path)
-const market = marketForPath(path)
+const {market, unknownPath} = marketRoute(location.pathname)
 const au = market === 'au'
 const city = au ? 'Sydney' : 'Delhi'
 const areas = marketAreas[market]

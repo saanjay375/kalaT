@@ -6,8 +6,18 @@ export const areas = {
   au: ['Blacktown', 'Harris Park', 'Parramatta', 'Westmead'],
 }
 
+// Match the server's decoded path once. A malformed suffix must not prevent
+// recognising an ASCII market prefix or turn a nested route into a valid one.
+export function marketRoute(path) {
+  const decoded = path.replace(/%([0-7][0-9a-f])/gi, (_,hex)=>String.fromCharCode(parseInt(hex,16)))
+  return {
+    market: decoded === '/au' || decoded.startsWith('/au/') ? 'au' : 'in',
+    unknownPath: !['/','/in','/in/','/au','/au/'].includes(decoded),
+  }
+}
+
 export function marketForPath(path) {
-  return path === '/au' || path.startsWith('/au/') ? 'au' : 'in'
+  return marketRoute(path).market
 }
 
 const common = ['id','name','market','currency','unit','area','priceMinor','summary','features']

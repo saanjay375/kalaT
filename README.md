@@ -4,6 +4,8 @@
 
 The preview serves `/`, `/in` and `/au` with HTTP 200. The market routes also accept a trailing slash. Unknown paths beneath a market return HTTP 404 with the generic preview page. With JavaScript enabled, visitors see an unavailable-page notice and can continue browsing that market. Invalid filters on a valid route still return HTTP 200.
 
+The browser recognises percent-encoded market names in incoming URLs. For example, `/%61u?id=au-01` opens the same Sydney event as `/au?id=au-01`. Copied links use the plain market name.
+
 Install uv, Python 3.12 or 3.13 and Node 22.12+. From `frontend` run `npm ci`, `npm test`, `npm run build`, then `npm run preview`. Visit http://127.0.0.1:8000/in or http://127.0.0.1:8000/au. Restart the preview after rebuilding. It serves the built site and a local API for fictional examples only.
 
 After building, run `uv run --locked python verify_ui.py` from `backend` with Playwright Chromium installed, or set `BROWSER_CHANNEL=msedge` for installed Edge. The browser tests use a disposable database and a fixed January 2027 clock. The interactive preview uses the current time. Delhi examples expire on 1 March 2027 at midnight Delhi time and Sydney events at their respective end times. Maps links specify only the neighbourhood. No example has a verified public business number.

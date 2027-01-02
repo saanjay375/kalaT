@@ -26,6 +26,9 @@ async function verifyMarketPages(browser) {
     for (const [path,title,city,status=200] of [
       ['/in','Study libraries · Delhi | CityTau','Delhi'],
       ['/au','Weekend events · Sydney | CityTau','Sydney'],
+      ['/%69n/','Study libraries · Delhi | CityTau','Delhi'],
+      ['/%61u','Weekend events · Sydney | CityTau','Sydney'],
+      ['/%61u%2Fmissing','CityTau | Guest preview',null,404],
       ['/','CityTau | Guest preview'],
       ['/in/missing','CityTau | Guest preview',null,404],
       ['/au/missing','CityTau | Guest preview',null,404],
@@ -259,8 +262,25 @@ try {
       assert.ok(await page.locator('a').evaluateAll((links,ref)=>links.every(a=>!a.href.includes(ref)),reference))
       await verifyShare(expected)
     }
-    for (const [market,city] of [['in','Delhi'],['au','Sydney']]) {
+    for (const [market,city,encoded] of [['in','Delhi','/%69n'],['au','Sydney','/%61u']]) {
       const guide = url+'/'+market
+      const item = examples.find(row=>row.id===market+'-01')
+      const detail = await page.goto(url+encoded+'?id='+item.id)
+      assert.equal(detail.status(),200)
+      await page.getByRole('heading',{name:item.name,exact:true}).waitFor()
+      assert.equal(await page.title(),item.name+' · '+city+' | CityTau')
+      assert.ok((await page.locator('meta[name=description]').getAttribute('content')).includes(city))
+      assert.equal(await page.locator('nav [aria-current="page"]').getAttribute('href'),'/'+market)
+      assert.equal(await page.getByText(/Page unavailable/).count(),0)
+      await verifyShare(guide+'?id='+item.id)
+
+      const encodedMissing = await page.goto(url+encoded+'%2Fmissing')
+      assert.equal(encodedMissing.status(),404)
+      await page.getByText('Page unavailable. Showing the '+city+' guide.',{exact:true}).waitFor()
+      await check(6)
+      await verifySponsor(page)
+      await verifyShare(guide)
+
       const missing = await page.goto(guide+'/missing')
       assert.equal(missing.status(),404)
       await page.getByText('Page unavailable. Showing the '+city+' guide.',{exact:true}).waitFor()
@@ -489,7 +509,7 @@ try {
     const items = id => ({items:examples.filter(item=>item.id===id)})
     const headers = {'X-CityTau-Refresh-Ms':'3600000'}
     await page.route(auCatalogue, route=>route.abort(),{times:1})
-    await page.goto(url+'/au?id=au-01&notes=ignored#private')
+    await page.goto(url+'/%61u?id=au-01&notes=ignored#private')
     await page.getByText(/Couldn’t load listings/).waitFor()
     assert.equal(await page.locator('article').count(),0)
     let release
@@ -504,6 +524,7 @@ try {
     assert.equal(await page.locator('article').count(),0)
     release()
     await page.getByRole('link',{name:'Directions to Parramatta'}).waitFor()
+    await verifyShare(url+'/au?id=au-01')
     let finish
     let requests = 0
     const countReports = request => {
