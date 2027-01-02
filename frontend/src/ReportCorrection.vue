@@ -15,6 +15,7 @@ watch(receipt, async value => {
 async function submit() {
   if (!category.value || sending.value || receipt.value) return
   submitButton.value.focus()
+  props.state.submitting()
   sending.value = true
   failed.value = false
   try {
@@ -35,6 +36,7 @@ async function submit() {
   } catch {
     failed.value = true
   } finally {
+    props.state.settled()
     sending.value = false
   }
 }

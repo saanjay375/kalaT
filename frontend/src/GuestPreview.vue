@@ -41,23 +41,29 @@ function draftFor(listURL, applied) {
 
 const results = ref(null)
 const retry = ref(null)
+const reportNotSent = ref(false)
+const reportNotice = ref(null)
+let focusPendingReport = false
 let focusAfterCheck = false
 function manualCheck() {
   if (!failed.value && catalogue.value?.length !== 0) return
-  focusAfterCheck = true
+  focusAfterCheck = 'results'
   refresh()
 }
 
 // A stale response can trigger another fetch. Wait for the final view.
 watch([catalogue, failed], () => {
   if (!focusAfterCheck || (!catalogue.value && !failed.value)) return
+  const target = focusAfterCheck
   focusAfterCheck = false
   if (!document.hasFocus() || document.activeElement !== document.body) return
   if (failed.value) retry.value?.focus()
+  else if (target === 'report') reportNotice.value?.focus()
   else results.value?.focusOutcome()
 }, {flush:'post'})
 
 function cancelFocus() {
+  focusPendingReport = false
   focusAfterCheck = false
   if (draft) draft.edit = null
 }
@@ -65,6 +71,7 @@ function cancelFocus() {
 // The results unmount while refreshing. Keep at most one correction in this
 // document, scoped to the detail that survives the next catalogue check.
 let correction = null
+let pendingReport = null
 function correctionFor(id) {
   if (!id) {
     correction = null
@@ -73,9 +80,23 @@ function correctionFor(id) {
   if (correction?.id !== id) {
     const state = reactive({
       id, category:'', sending:false, failed:false, receipt:'',
-      unavailable() {
-        // A response can arrive after the original form has unmounted.
+      submitting() {
         if (correction !== state) return
+        pendingReport = state
+        reportNotSent.value = false
+        focusPendingReport = true
+      },
+      settled() {
+        if (pendingReport !== state) return
+        pendingReport = null
+        focusPendingReport = false
+      },
+      unavailable() {
+        if (pendingReport !== state) return
+        reportNotSent.value = true
+        // Expiry already removed the detail. Leave the new form untouched.
+        if (correction !== state) return
+        if (focusPendingReport) focusAfterCheck = 'report'
         correction = null
         refresh()
       },
@@ -87,6 +108,8 @@ function correctionFor(id) {
 
 function leave() {
   cancelFocus()
+  pendingReport = null
+  reportNotSent.value = false
   draft = null
   correction = null
   clear()
@@ -118,6 +141,9 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <p v-if="reportNotSent" ref="reportNotice" class="notice" role="alert" tabindex="-1">
+    Report not sent. The listing was unavailable when you submitted the correction.
+  </p>
   <App v-if="catalogue" ref="results" :catalogue="catalogue" :correction-for="correctionFor"
     :draft-for="draftFor" @recheck="manualCheck" />
   <section v-else-if="failed">

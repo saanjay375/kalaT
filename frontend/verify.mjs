@@ -569,9 +569,14 @@ try {
     await map.waitFor()
     await page.route(auCatalogue, route=>route.fulfill({headers,json:items('au-02')}))
     await page.route(url+'/api/reports', route=>route.fulfill({status:404}))
+    const notSent = page.getByText(/Report not sent/i)
     await issue.selectOption('hours')
-    await send.click()
+    await send.press('Enter')
     await page.getByText(/This example isn/).waitFor()
+    await notSent.waitFor()
+    assert.ok(await notSent.evaluate(el=>el===document.activeElement))
+    assert.equal(await receipt.count(),0)
+    assert.equal(await issue.count(),0)
     await verifySponsor(page)
     await check(1)
     await page.getByPlaceholder('Any price').fill('123')
@@ -585,8 +590,48 @@ try {
     await page.keyboard.press('Tab')
     assert.ok(await manualLink.evaluate(el=>el===document.activeElement && el.readOnly &&
       el.selectionStart===0 && el.selectionEnd===el.value.length))
+
+    async function reopenForReport() {
+      await page.route(auCatalogue,route=>route.fulfill({headers,json:items('au-01')}),{times:1})
+      await page.goto(url+'/au?id=au-01')
+      await issue.selectOption('hours')
+      assert.equal(await notSent.count(),0)
+    }
+    // A failed catalogue refresh must not obscure the failed submission.
+    await reopenForReport()
+    await page.route(auCatalogue,route=>route.fulfill({status:503}),{times:1})
+    await send.press('Enter')
+    const retryAfterReport = page.getByRole('button',{name:'Retry'})
+    await retryAfterReport.waitFor()
+    await notSent.waitFor()
+    assert.ok(await retryAfterReport.evaluate(el=>el===document.activeElement))
+    assert.equal(await page.locator('article').count(),0)
+    await retryAfterReport.press('Enter')
+    await page.getByText(/This example isn/).waitFor()
+    await check(1)
+    assert.equal(await receipt.count(),0)
+
+    // Moving away from the pending button cancels automatic notice focus.
+    await reopenForReport()
+    const withdrawn = Promise.withResolvers()
+    await page.route(url+'/api/reports',async route=>{
+      await withdrawn.promise
+      await route.fulfill({status:404})
+    },{times:1})
+    try {
+      await send.press('Enter')
+      await page.getByRole('button',{name:/Sending/}).waitFor()
+      await page.keyboard.press('Shift+Tab')
+      assert.ok(await map.evaluate(el=>el===document.activeElement))
+    } finally {
+      withdrawn.resolve()
+    }
+    await page.getByText(/This example isn/).waitFor()
+    await notSent.waitFor()
+    assert.equal(await notSent.evaluate(el=>el===document.activeElement),false)
     await page.goto(url+'/au?area=Blacktown&id=au-03')
     await page.getByText('No matches in this sample').waitFor()
+    assert.equal(await notSent.count(),0)
     await verifySponsor(page)
     assert.equal(page.url(),url+'/au?area=Blacktown')
     await check(0)
@@ -667,6 +712,40 @@ try {
     }
     await check(1)
     await verifySummaries(['au-02'])
+
+    // A report can finish after its detail has already expired. Keep the
+    // visitor's new budget edit and announce the failed submission in place.
+    const lateReport = Promise.withResolvers()
+    await page.route(url+'/api/reports',async route=>{
+      await lateReport.promise
+      await route.fulfill({status:404})
+    },{times:1})
+    await page.route(auCatalogue,route=>route.fulfill({
+      headers:{'X-CityTau-Refresh-Ms':'5000'},json:items('au-01'),
+    }),{times:1})
+    await page.goto(url+'/au?id=au-01')
+    await issue.selectOption('hours')
+    await page.route(auCatalogue,route=>route.fulfill({headers,json:items('au-02')}),{times:1})
+    const draftBudget = page.getByPlaceholder('Any price')
+    try {
+      const posting = page.waitForRequest(url+'/api/reports')
+      await send.press('Enter')
+      await posting
+      await page.clock.fastForward(5001)
+      await page.getByText(/This example isn/).waitFor()
+      assert.equal(await notSent.count(),0)
+      await draftBudget.fill('9.50')
+    } finally {
+      lateReport.resolve()
+    }
+    await notSent.waitFor()
+    assert.equal(await receipt.count(),0)
+    assert.equal(await issue.count(),0)
+    assert.equal(await map.count(),0)
+    assert.equal(page.url(),url+'/au')
+    await verifySummaries(['au-02'])
+    assert.equal(await draftBudget.inputValue(),'9.50')
+    assert.ok(await draftBudget.evaluate(el=>el===document.activeElement))
 
     // Expiry elsewhere in the market must not lose a pending report or
     // the acknowledgement for a detail that remains available.
