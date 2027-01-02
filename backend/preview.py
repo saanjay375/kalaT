@@ -1,5 +1,6 @@
 """Loopback-only preview of one built catalogue. Restart after rebuilding."""
 
+import argparse
 import json
 import os
 import re
@@ -117,7 +118,6 @@ def create_app(dist: Path, db: Path, clock: Callable[[], datetime] = utc_now) ->
         listings = {
             key: value for key, value in listings.items() if not key.startswith(disabled + "-")
         }
-    db.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     store = CorrectionStore(db, listings)
     app = FastAPI(openapi_url=None, redirect_slashes=False)
 
@@ -206,12 +206,30 @@ def create_app(dist: Path, db: Path, clock: Callable[[], datetime] = utc_now) ->
     return app
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     """Serve the preview without writing visitor request URLs to access logs."""
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("--init-db", action="store_true", help="Create a private queue and exit")
+    args = parser.parse_args(argv)
     build = Path(__file__).resolve().parents[1] / "frontend" / "dist"
     database = Path.home() / ".citytau" / "reports.sqlite"
+    if args.init_db:
+        try:
+            CorrectionStore.initialize(database)
+        except FileExistsError:
+            raise SystemExit("Private queue already exists. No changes made.") from None
+        except (OSError, ValueError, sqlite3.Error):
+            raise SystemExit("Unable to initialize the private queue. Check storage.") from None
+        return
+    try:
+        app = create_app(build, database)
+    except sqlite3.Error:
+        raise SystemExit(
+            "Cannot open the private queue. Check access or restore the original backup. "
+            "Only for first-time setup, run npm run preview -- --init-db."
+        ) from None
     uvicorn.run(
-        create_app(build, database),
+        app,
         host="127.0.0.1",
         port=8000,
         proxy_headers=False,

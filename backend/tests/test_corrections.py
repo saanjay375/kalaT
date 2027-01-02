@@ -17,6 +17,7 @@ LISTINGS = {
 
 @pytest.fixture
 def store(tmp_path):
+    CorrectionStore.initialize(tmp_path / "reports.sqlite")
     return CorrectionStore(tmp_path / "reports.sqlite", LISTINGS)
 
 
@@ -66,6 +67,7 @@ def test_cutoffs_are_exclusive_and_recomputed(store):
 
 def test_earlier_expiry_wins(tmp_path):
     listings = {"au-01": dict(LISTINGS["au-01"], expires=NOW)}
+    CorrectionStore.initialize(tmp_path / "private.sqlite")
     assert not CorrectionStore(tmp_path / "private.sqlite", listings).visible_ids(now=NOW)
 
 
@@ -115,6 +117,8 @@ def test_reject_checkout_path():
 
     with pytest.raises(ValueError, match="private directory"):
         CorrectionStore(Path(__file__).with_name("private.sqlite"), LISTINGS)
+    with pytest.raises(ValueError, match="private directory"):
+        CorrectionStore.initialize(Path(__file__).with_name("private.sqlite"))
 
 
 def test_missing_queue_fails_closed(store, tmp_path):
@@ -123,4 +127,132 @@ def test_missing_queue_fails_closed(store, tmp_path):
     path.unlink()
     with pytest.raises(sqlite3.OperationalError):
         store.visible_ids(now=NOW)
+    with pytest.raises(sqlite3.OperationalError):
+        CorrectionStore(path, LISTINGS)
     assert not path.exists()
+
+
+def test_initialize_once_preserves_decisions(tmp_path):
+    path = tmp_path / "private" / "queue.sqlite"
+    CorrectionStore.initialize(path)
+    queue = CorrectionStore(path, LISTINGS)
+    queue.confirm_dispute(queue.report("in-01", "price", now=NOW))
+    before = path.read_bytes()
+    with pytest.raises(FileExistsError):
+        CorrectionStore.initialize(path)
+    assert path.read_bytes() == before
+    assert CorrectionStore(path, LISTINGS).visible_ids(now=NOW) == ["au-01"]
+
+
+# Independent copy of the original pre-handoff schema.
+LEGACY = """
+    CREATE TABLE IF NOT EXISTS corrections (
+        report_id TEXT PRIMARY KEY NOT NULL,
+        listing_id TEXT NOT NULL,
+        category TEXT NOT NULL,
+        reported_utc TEXT NOT NULL,
+        confirmed INTEGER NOT NULL DEFAULT 0 CHECK (confirmed IN (0,1)),
+        UNIQUE (listing_id, category)
+    )
+"""
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [
+        "",
+        "CREATE TABLE unrelated (id TEXT)",
+        "CREATE TABLE corrections (report_id TEXT PRIMARY KEY)",
+        LEGACY.replace(",\n        UNIQUE (listing_id, category)", ""),
+        LEGACY.replace("CHECK (confirmed IN (0,1))", ""),
+        LEGACY + "; CREATE TABLE handoff_events (report_id TEXT)",
+    ],
+)
+def test_wrong_queue_rejected_without_changes(tmp_path, schema):
+    path = tmp_path / "reports.sqlite"
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript(schema)
+    before = path.read_bytes()
+    with pytest.raises(sqlite3.DatabaseError):
+        CorrectionStore(path, LISTINGS)
+    with pytest.raises(FileExistsError):
+        CorrectionStore.initialize(path)
+    assert path.read_bytes() == before
+
+
+def test_upgrade_unmarked_queue_preserves_assignment(store, tmp_path):
+    path = tmp_path / "reports.sqlite"
+    receipt = store.report("in-01", "price", now=NOW)
+    store.assign(receipt, "reviewer-1", now=NOW)
+    history = store.history(receipt)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("PRAGMA user_version = 0")
+    assert CorrectionStore(path, LISTINGS).history(receipt) == history
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (1,)
+    reopened = CorrectionStore(path, LISTINGS)
+    reopened.resolve(receipt, "reviewer-1", now=NOW)
+    assert reopened.visible_ids(now=NOW) == ["au-01"]
+
+
+def test_renamed_handoff_table_is_not_a_legacy_queue(store, tmp_path):
+    path = tmp_path / "reports.sqlite"
+    receipt = store.report("in-01", "price", now=NOW)
+    store.assign(receipt, "reviewer-1", now=NOW)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("PRAGMA user_version = 0")
+        db.execute("ALTER TABLE handoff_events RENAME TO handoff_events_backup")
+    before = path.read_bytes()
+    with pytest.raises(sqlite3.DatabaseError, match="Ambiguous"):
+        CorrectionStore(path, LISTINGS)
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_missing_handoff_table_after_setup_stops_restart(tmp_path, legacy):
+    path = tmp_path / "queue.sqlite"
+    if legacy:
+        with closing(sqlite3.connect(path)) as db:
+            db.executescript(LEGACY)
+        CorrectionStore(path, LISTINGS)
+    else:
+        CorrectionStore.initialize(path)
+    with closing(sqlite3.connect(path)) as db, db:
+        assert db.execute("PRAGMA user_version").fetchone() == (1,)
+        db.execute("DROP TABLE handoff_events")
+    before = path.read_bytes()
+    with pytest.raises(sqlite3.DatabaseError, match="Ambiguous"):
+        CorrectionStore(path, LISTINGS)
+    assert path.read_bytes() == before
+
+
+def test_unknown_queue_version_is_preserved(store, tmp_path):
+    path = tmp_path / "reports.sqlite"
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("PRAGMA user_version = 2")
+    before = path.read_bytes()
+    with pytest.raises(sqlite3.DatabaseError, match="version"):
+        CorrectionStore(path, LISTINGS)
+    assert path.read_bytes() == before
+
+
+def test_legacy_receipts_and_suppression_survive_handoff_migration(tmp_path):
+    path = tmp_path / "reports.sqlite"
+    closed, pending = "a" * 32, "b" * 32
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute(LEGACY)
+        db.executemany(
+            "INSERT INTO corrections VALUES (?, ?, ?, ?, ?)",
+            [
+                (closed, "in-01", "price", NOW.isoformat(), 1),
+                (pending, "au-01", "hours", NOW.isoformat(), 0),
+            ],
+        )
+    queue = CorrectionStore(path, LISTINGS)
+    assert queue.visible_ids(now=NOW) == ["au-01"]
+    assert queue.history(closed) == []
+    assert queue.report("au-01", "hours", now=NOW) == pending
+    queue.assign(pending, "reviewer-1", now=NOW)
+    reopened = CorrectionStore(path, LISTINGS)
+    reopened.resolve(pending, "reviewer-1", now=NOW)
+    assert reopened.visible_ids(now=NOW) == []

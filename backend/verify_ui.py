@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 
 import uvicorn
 
+from corrections import CorrectionStore
 from preview import create_app
 
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
@@ -20,9 +21,11 @@ def verify():
     with TemporaryDirectory() as tmp, socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         url = f"http://127.0.0.1:{sock.getsockname()[1]}"
+        database = Path(tmp) / "reports.db"
+        CorrectionStore.initialize(database)
         app = create_app(
             FRONTEND / "dist",
-            Path(tmp) / "reports.db",
+            database,
             clock=lambda: datetime(2027, 1, 2, tzinfo=UTC),
         )
         # The Windows proactor can raise WinError 10054 during shutdown when

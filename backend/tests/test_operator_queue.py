@@ -25,7 +25,7 @@ def environment(tmp_path, monkeypatch):
 
 def test_queue_and_history(environment, monkeypatch, capsys):
     db, listings, now = environment
-    db.parent.mkdir()
+    CorrectionStore.initialize(db)
     store = CorrectionStore(db, listings)
     assert cli.main(["queue"]) == 0
     assert "Open issues: 0  Affected listings: 0" in capsys.readouterr().out
@@ -57,14 +57,14 @@ def test_queue_and_history(environment, monkeypatch, capsys):
 
 @pytest.mark.parametrize("failure", ["missing", "corrupt", "receipt", "manifest", "args", "eof"])
 def test_generic_failure(environment, monkeypatch, capsys, failure):
-    db, listings, _ = environment
+    db, _, _ = environment
     args = ["queue"]
     if failure != "missing":
         db.parent.mkdir()
         if failure == "corrupt":
             db.write_bytes(b"private")
         else:
-            CorrectionStore(db, listings)
+            CorrectionStore.initialize(db)
     if failure == "manifest":
         cli.MANIFEST.write_text("private")
     if failure in ("receipt", "eof"):

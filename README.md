@@ -8,7 +8,16 @@ The preview serves `/`, `/in` and `/au` with HTTP 200. The market routes also ac
 
 The browser recognises percent-encoded market names in incoming URLs. For example, `/%61u?id=au-01` opens the same Sydney event as `/au?id=au-01`. Copied links use the plain market name.
 
-Install uv, Python 3.12 or 3.13 and Node 22.12+. From `frontend` run `npm ci`, `npm test`, `npm run build`, then `npm run preview`. Visit http://127.0.0.1:8000/in or http://127.0.0.1:8000/au. Restart the preview after rebuilding. It serves the built site and a local API for fictional examples only.
+Install uv, Python 3.12 or 3.13 and Node 22.12+. From `frontend` run `npm ci`, `npm test` and `npm run build`.
+
+1. For a new installation with no previous reports, run `npm run preview -- --init-db` once. This creates the private correction queue and exits. It refuses to overwrite an existing file.
+2. Start or restart the preview with `npm run preview`. Visit http://127.0.0.1:8000/in or http://127.0.0.1:8000/au. Restart after rebuilding. The site and local API use fictional examples only.
+
+If a previously used queue is missing, empty or incompatible, keep the preview stopped. Check the account, path and file access, then restore the original database from a verified backup if needed. Never use `--init-db` for recovery. A new queue would lose prior reports and could make withdrawn listings visible. Verify receipts and withdrawals before resuming use.
+
+Before upgrading, back up the queue with the preview stopped. Startup recognises the two shipped schemas. For the original corrections-only schema, it adds the handoff table and preserves existing receipts and confirmations. It cannot reconstruct old handoff events or identify a different database with the same schema.
+
+New and upgraded queues carry a schema version. A missing handoff table then stops startup. Older unmarked files with a missing handoff table can look identical to the original corrections-only format. If you expect reviewer assignments, verify the handoff table against your backup before upgrading.
 
 After building, run `uv run --locked python verify_ui.py` from `backend` with Playwright Chromium installed, or set `BROWSER_CHANNEL=msedge` for installed Edge. The browser tests use a disposable database and a fixed January 2027 clock. The interactive preview uses the current time. Delhi examples expire on 1 March 2027 at midnight Delhi time and Sydney events at their respective end times. Maps links specify only the neighbourhood. No example has a verified public business number.
 

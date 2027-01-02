@@ -26,6 +26,7 @@ def database(tmp_path):
 
 @pytest.fixture
 def store(database):
+    CorrectionStore.initialize(database)
     return CorrectionStore(database, LISTINGS)
 
 

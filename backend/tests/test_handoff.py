@@ -25,6 +25,7 @@ def path(tmp_path):
 
 @pytest.fixture
 def store(path):
+    CorrectionStore.initialize(path)
     return CorrectionStore(path, LISTINGS)
 
 
