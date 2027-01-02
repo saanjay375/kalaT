@@ -89,6 +89,22 @@ def test_shared_evidence_reference_never_substitutes_for_another_row():
     assert not audit([LIB | dict(price_minor=0)], reviews).matched_rows
 
 
+@pytest.mark.parametrize("row", [LIB, EVENT])
+def test_byte_source_is_invalid_but_still_blocks_duplicates(row):
+    reviews = {row["id"]: reviewed(row)}
+    invalid = row | dict(source=row["source"].encode())
+    assert audit([invalid], reviews) == Audit((), (Issue(1, "invalid or incomplete"),))
+
+    # Exercise ID and occurrence conflicts independently, in both input orders.
+    for duplicate in (invalid | dict(name="Other venue"), invalid | dict(id="other-2")):
+        assert audit([row, duplicate], reviews) == Audit(
+            (), (Issue(1, "duplicate or conflict"), Issue(2, "invalid or incomplete"))
+        )
+        assert audit([duplicate, row], reviews) == Audit(
+            (), (Issue(1, "invalid or incomplete"), Issue(2, "duplicate or conflict"))
+        )
+
+
 def test_unreviewed_conflicts_still_block_reviewed_copies():
     cancellation = EVENT | dict(id="au-2", status="cancelled")
     del cancellation["starts"]

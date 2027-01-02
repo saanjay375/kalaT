@@ -139,6 +139,8 @@ For each refresh, screen the entire replacement snapshot with its own check time
 
 For monthly library fees, record `monthly_access` as `"full"` for all opening hours or as an object such as `{"slot":"8 hours per day"}` for limited access. Omission or null means unknown. Never infer entitlement from venue hours. Omit access for day and shift fees. Include one `fields.monthly_access` evidence reference only when access is known. The reviewed snapshot must match the entire restriction. Unknown prices still require field coverage.
 
+Use text for source URLs in both candidate records and review snapshots. The offline checker also accepts an already parsed `HttpUrl`. It rejects byte strings before URL conversion. An invalid record still counts when checking for conflicts.
+
 Event status `scheduled` leaves ticket availability unknown. Use `sold_out` for a confirmed sellout. Like cancelled and disputed events, these occurrences are excluded even with complete evidence. A malformed sellout notice identifying a series blocks that series pending review.
 
 Private files live outside the checkout. Keep the field-level permission review and cancellation lookup URL there, under the opaque reference `evidence:<slug>`. Screen only the minimal facts in a dictionary. A reference has a syntax check, not a lookup. Never treat it as proof by itself.

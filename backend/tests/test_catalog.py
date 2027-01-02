@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from pydantic import HttpUrl, ValidationError
 
 from catalog import Issue, record, screen
 
@@ -52,6 +53,19 @@ def test_round_trip():
     assert [x.price_minor for x in accepted] == [None, 0]
     for entry in accepted:
         assert record.validate_json(entry.model_dump_json()) == entry
+
+
+@pytest.mark.parametrize("row", [LIB, EVENT])
+def test_record_rejects_byte_sources_but_accepts_text_and_model_dumps(row):
+    source = row["source"]
+    with pytest.raises(ValidationError):
+        record.validate_python(row | {"source": source.encode("utf-8")})
+
+    item = record.validate_python(row)
+    assert item.source == HttpUrl(source)
+    assert record.validate_python(row | {"source": HttpUrl(source)}) == item
+    assert record.validate_python(item.model_dump()) == item
+    assert record.validate_python(item.model_dump(mode="json")) == item
 
 
 @pytest.mark.parametrize(
