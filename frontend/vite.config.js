@@ -21,4 +21,30 @@ const listingIndex = {
   }
 }
 
-export default defineConfig({ plugins: [vue(), listingIndex] })
+// Clone the final HTML so each preview shares the built assets and indexing policy.
+const marketPages = {
+  name: 'market-pages',
+  generateBundle: {
+    order: 'post',
+    handler(_, bundle) {
+      const html = bundle['index.html']?.source
+      const title = '<title>CityTau | Guest preview</title>'
+      if (typeof html !== 'string' || html.split(title).length !== 2 ||
+          !html.includes('<meta name="robots" content="noindex,nofollow">') ||
+          html.includes('name="description"')) {
+        this.error('Expected the built guest preview with one title, no description and no indexing')
+      }
+      for (const [market, heading, description] of [
+        ['in', 'Study libraries · Delhi | CityTau',
+          'Compare Delhi study libraries by locality, hours and monthly price in this fictional preview.'],
+        ['au', 'Weekend events · Sydney | CityTau',
+          'Compare Sydney weekend events by suburb, date and price per person in this fictional preview.'],
+      ]) {
+        const metadata = '<title>' + heading + '</title>\n  <meta name="description" content="' + description + '">'
+        this.emitFile({type:'asset', fileName:market+'.html', source:html.replace(title,metadata)})
+      }
+    }
+  }
+}
+
+export default defineConfig({ plugins: [vue(), listingIndex, marketPages] })

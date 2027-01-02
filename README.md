@@ -38,6 +38,10 @@ The queue counts open receipts and distinct affected listings separately. It inc
 
 Flags can overlap. A suppressed listing has a confirmed dispute, but other reports about it remain open. Paused, missing and expired listings also stay in the backlog. A clock flag calls for checking timestamps. Age is elapsed seconds since the first report, with no business-day deadline implied. Use `show` to review a closed case and its available history.
 
+## Regional preview pages
+
+The build supplies a Delhi page at `/in` and a Sydney page at `/au`. Their initial titles and descriptions identify the section even before JavaScript runs. The root and unknown nested routes use the generic preview page. The preview keeps indexing disabled on every page. Rebuild before testing regional metadata, as older builds fall back to the generic page.
+
 ## Locality links
 
 The area filter accepts differences in case and spacing within the selected market. Delhi also recognises the catalogue's spelling variants and ORN for Old Rajinder Nagar. Rajinder Nagar stays separate. Shared links use the catalogue name. A recognised area with no available matches keeps its filter. An unknown area clears the locality filter with a warning.

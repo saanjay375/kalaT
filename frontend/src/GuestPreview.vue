@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted, shallowRef, ref } from 'vue'
 import App from './App.vue'
 
+const shellTitle = document.title
 const available = shallowRef(null)
 const failed = ref(false)
 let generation = 0
@@ -10,7 +11,7 @@ function clear() {
   generation++
   available.value = null
   failed.value = false
-  document.title = 'CityTau | Guest preview'
+  document.title = shellTitle
 }
 
 async function refresh() {
