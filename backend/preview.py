@@ -1,6 +1,7 @@
 """Loopback-only preview of one built catalogue. Restart after rebuilding."""
 
 import json
+import os
 import re
 import sqlite3
 from collections.abc import Callable
@@ -31,6 +32,16 @@ def create_app(dist: Path, db: Path, clock: Callable[[], datetime] = utc_now) ->
     if db.resolve().is_relative_to(dist.resolve()):
         raise ValueError("Database must be outside the web directory")
     listings = json.loads((dist / "listings.json").read_text(encoding="utf-8"))
+    disabled = os.environ.get("CITYTAU_DISABLED_MARKET")
+    if disabled not in (None, "in", "au"):
+        raise ValueError("CITYTAU_DISABLED_MARKET must be unset, in or au")
+    # Filter once so reads and submission checks share the same active catalogue.
+    if any(not key.startswith(("in-", "au-")) for key in listings):
+        raise ValueError("Expected in- or au- listing IDs")
+    if disabled:
+        listings = {
+            key: value for key, value in listings.items() if not key.startswith(disabled + "-")
+        }
     db.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     store = CorrectionStore(db, listings)
     app = FastAPI(openapi_url=None, redirect_slashes=False)

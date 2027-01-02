@@ -3,9 +3,108 @@ import {chromium} from 'playwright'
 
 const url = process.env.PREVIEW_URL
 assert.match(url ?? '', /^http:\/\/127\.0\.0\.1:\d+$/, 'Run backend/verify_ui.py')
+
+// Gate actual requests rather than guessing how long a slow device takes.
+async function holdNext(page, pattern) {
+  const gate = Promise.withResolvers()
+  await page.route(pattern, async route => {
+    await gate.promise
+    await route.continue()
+  }, {times:1})
+  return {started: page.waitForRequest(pattern), release: gate.resolve}
+}
+
+async function keyboardJourney(browser, market, width) {
+  const page = await browser.newPage({viewport:{width,height:812}})
+  page.setDefaultTimeout(5000)
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  const au = market === 'au'
+  const key = name => page.keyboard.press(name)
+  const named = (role, name) => page.getByRole(role,{name,exact:true})
+  const first = named('link', au ? 'Demo · Riverside Sketch Walk' : 'Demo · Paper Lantern Library')
+  const area = named('combobox', au ? 'Suburb' : 'Locality')
+  const budget = named('textbox', au ? 'Max A$ per person' : 'Max ₹ per month')
+  const back = named('link','Back to results')
+  const issue = named('combobox','What needs correcting?')
+
+  async function visibleFocus(target) {
+    assert.ok(await target.evaluate(el => {
+      const style = getComputedStyle(el)
+      const rect = el.getBoundingClientRect()
+      return el === document.activeElement && style.outlineStyle !== 'none' &&
+        parseFloat(style.outlineWidth) > 0 && rect.top < innerHeight && rect.bottom > 0
+    }), 'Expected visible keyboard focus on ' + target)
+  }
+  async function tabTo(target, direction='Tab') {
+    await target.waitFor()
+    // Native date and time controls have several tab stops depending on locale.
+    for (let i=0; i<16; i++) {
+      await key(direction)
+      if (await target.evaluate(el=>el===document.activeElement)) return visibleFocus(target)
+    }
+    assert.fail('Keyboard cannot reach ' + target)
+  }
+  async function fits() {
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
+  }
+
+  const script = await holdNext(page,'**/*.js')
+  await Promise.all([page.goto(url+'/'+market,{waitUntil:'commit'}), script.started])
+  await page.getByText('Opening CityTau…').waitFor()
+  assert.equal(await page.locator('article').count(),0)
+  const photo = await holdNext(page,'**/*.jpg')
+  script.release()
+  await photo.started
+  await first.waitFor()
+  await fits()
+  await tabTo(area)
+  await tabTo(page.getByLabel(au ? 'Event date' : 'Open at',{exact:true}))
+  await tabTo(budget)
+  await page.keyboard.type('-1')
+  await tabTo(named('button','Apply filters'))
+  await key('Enter')
+  await page.getByRole('alert').waitFor()
+  await visibleFocus(budget)
+  assert.equal(await budget.getAttribute('aria-describedby'),'amount-error')
+  await key('ControlOrMeta+a')
+  await key('Backspace')
+  await tabTo(first)
+  const delivered = page.waitForResponse('**/*.jpg')
+  photo.release()
+  assert.ok((await delivered).ok())
+  await page.waitForLoadState('load')
+  await visibleFocus(first)
+
+  await key('Enter')
+  await tabTo(back)
+  await tabTo(named('link',au ? 'Directions to Parramatta' : 'Directions to Old Rajinder Nagar'))
+  await tabTo(issue)
+  await key('ArrowDown')
+  assert.equal(await issue.inputValue(),'price')
+  await tabTo(named('button','Report correction'))
+  await fits()
+  await key('Enter')
+  const receipt = page.getByText(/Report received\. Reference/)
+  await receipt.waitFor()
+  await visibleFocus(receipt)
+  await fits()
+  await tabTo(back,'Shift+Tab')
+  await key('Enter')
+  await first.waitFor()
+  assert.equal(await page.locator('article').count(),6)
+  assert.equal(page.url(),url+'/'+market)
+  assert.deepEqual(errors,[])
+  await page.close()
+  console.log('Keyboard and delayed assets passed',market,width)
+}
+
 let browser
 try {
   browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || undefined})
+  for (const width of [320,375]) {
+    for (const market of ['in','au']) await keyboardJourney(browser,market,width)
+  }
   for (const width of [375,1280]) {
     const page = await browser.newPage({viewport:{width,height:840}, timezoneId:'America/Los_Angeles'})
     page.setDefaultTimeout(4000)
@@ -112,10 +211,6 @@ try {
     await page.goto(url+'/in')
     await page.getByText('try again').waitFor()
     await page.unroute('**/*.js')
-    await page.route('**/*.js',async route=>{
-      await new Promise(resolve=>setTimeout(resolve,350))
-      await route.continue()
-    })
     await page.getByText('try again').click()
     await check(6)
     await page.route('**/api/available', route=>route.abort(),{times:1})

@@ -1,5 +1,7 @@
 import asyncio
 import json
+import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -31,8 +33,17 @@ def database(tmp_path):
     return tmp_path / "private" / "reports.sqlite"
 
 
+@pytest.fixture(autouse=True)
+def clean_market(monkeypatch):
+    monkeypatch.delenv("CITYTAU_DISABLED_MARKET", raising=False)
+
+
 @pytest.fixture
 def local_request(dist, database):
+    return start_preview(dist, database)
+
+
+def start_preview(dist, database):
     instant = NOW
     app = create_app(dist, database, lambda: instant)
 
@@ -118,3 +129,43 @@ def test_invalid_data_not_echoed(local_request):
         result = local_request("POST", headers=HEADERS, json=body)
         assert result.status_code == 422
         assert "private" not in result.text
+
+
+@pytest.mark.parametrize("disabled,active", [("au", "in"), ("in", "au")])
+def test_market_pause_and_restore(dist, database, monkeypatch, disabled, active):
+    paused_id = disabled + "-01"
+    live_id = active + "-01"
+    listings = {key: LISTINGS["au-01"] for key in (paused_id, live_id)}
+    (dist / "listings.json").write_text(json.dumps(listings))
+    monkeypatch.setenv("CITYTAU_DISABLED_MARKET", disabled)
+    paused = start_preview(dist, database)
+    assert paused("GET", "/api/available").json() == {"ids": [live_id]}
+    assert paused("GET", f"/{disabled}?id={paused_id}").text == "preview"
+    data = dict(REPORT, listing_id=paused_id)
+    assert paused("POST", headers=HEADERS, json=data).status_code == 404
+    live = dict(REPORT, listing_id=live_id)
+    receipt = paused("POST", headers=HEADERS, json=live).json()["reference"]
+    with closing(sqlite3.connect(database)) as db:
+        assert db.execute("SELECT listing_id FROM corrections").fetchall() == [(live_id,)]
+
+    monkeypatch.delenv("CITYTAU_DISABLED_MARKET")
+    assert paused("GET", "/api/available").json() == {"ids": [live_id]}
+    restored = start_preview(dist, database)
+    assert restored("GET", "/api/available").json() == {"ids": list(listings)}
+    assert restored("POST", headers=HEADERS, json=live).json() == {"reference": receipt}
+    assert restored("POST", headers=HEADERS, json=data).status_code == 200
+
+
+@pytest.mark.parametrize("invalid", ["", "AU", "in,au", "au ", "other"])
+def test_reject_invalid_market(dist, database, monkeypatch, invalid):
+    monkeypatch.setenv("CITYTAU_DISABLED_MARKET", invalid)
+    with pytest.raises(ValueError, match="CITYTAU_DISABLED_MARKET"):
+        create_app(dist, database)
+    assert not database.exists()
+
+
+def test_require_market_prefix(dist, database):
+    (dist / "listings.json").write_text(json.dumps({"other": LISTINGS["au-01"]}))
+    with pytest.raises(ValueError, match="listing IDs"):
+        create_app(dist, database)
+    assert not database.exists()
