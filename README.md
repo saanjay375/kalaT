@@ -6,7 +6,7 @@ Install uv, Python 3.12 or 3.13 and Node 22.12+. From `frontend` run `npm ci`, `
 
 After building, run `uv run --locked python verify_ui.py` from `backend` with Playwright Chromium installed, or set `BROWSER_CHANNEL=msedge` for installed Edge. The browser tests use a disposable database and a fixed January 2027 clock. The interactive preview uses the current time. Delhi examples expire on 1 March 2027 at midnight Delhi time and Sydney events at their respective end times. Maps links specify only the neighbourhood. No example has a verified public business number.
 
-The preview checks availability through `GET /api/available`. Guests can submit an example ID and an issue category to `POST /api/reports`. Reports are stored in `~/.citytau/reports.sqlite` outside the checkout. Keep this directory private. Repeated reports of the same issue share a receipt. Pending reports do not remove a listing. After submission, focus moves from the report button to the receipt unless the visitor has already moved elsewhere. A failed request keeps the button available for keyboard retry. Only a trusted local operator can call `CorrectionStore.confirm_dispute(reference)` to hide the listing on the next availability check. Never reuse IDs. This demonstration distributes all fictional examples in the browser bundle. It cannot protect real or private data and must stay on loopback.
+The preview checks availability through `GET /api/available`. Guests can submit an example ID and an issue category to `POST /api/reports`. Reports are stored in `~/.citytau/reports.sqlite` outside the checkout. Keep this directory private. Repeated reports of the same issue share a receipt. Pending reports do not remove a listing. After submission, focus moves from the report button to the receipt unless the visitor has already moved elsewhere. A failed request keeps the button available for keyboard retry. Only a trusted local operator can confirm a dispute through the assigned or legacy workflow. The listing disappears on the next availability check. Never reuse IDs. This demonstration distributes all fictional examples in the browser bundle. It cannot protect real or private data and must stay on loopback.
 
 Links retain the applied area, budget, local time or calendar date and selected example. A zero budget finds only free options. Unknown fees are excluded with any maximum. Delhi closing times are exclusive. Sydney dates refer to the event start in local time. The example weekend is fixed for reproducible tests.
 
@@ -16,9 +16,19 @@ City photography from Unsplash under the [Unsplash Licence](https://unsplash.com
 
 Anyone with a copied link can see its filters and selected example ID. The browser may keep them in history or on the clipboard. The link excludes correction categories, receipts and unrelated query parameters. Opening directions sends the neighbourhood and region to Google Maps. The preview suppresses the referring URL.
 
-The local queue stores the listing ID, category, first submission time in UTC, receipt ID and confirmation flag. It collects no reporter name or free text. A receipt alone gives guests no access to read or moderate reports. The documented launcher disables HTTP access logging. The preview asks clients not to cache responses. Neither control removes browser history, screenshots or copies held in backups.
+Assigned cases also have a private history of role aliases, event types and decision times. The local report stores the listing ID, category, first submission time in UTC, receipt ID and confirmation flag. It collects no reporter name or free text. A receipt alone gives guests no access to read or moderate reports. The documented launcher disables HTTP access logging. The preview asks clients not to cache responses. Neither control removes browser history, screenshots or copies held in backups.
 
 There is no automatic deletion. Listing expiry, market pauses and confirmed disputes do not erase the report. Restrict access to the local account and its backups. Before using real data, define retention, deletion and moderation responsibilities and keep confirmed suppression independent of report cleanup. No public submissions are enabled.
+
+## Local correction handoff
+
+Use the trusted local Python process and a private database outside the checkout. The preview exposes no operator endpoint. For synthetic rehearsals, use a role alias such as `reviewer-3` and offset-aware timestamps. The alias is a label, not authentication. Restrict database access to trusted operators.
+
+1. Call `store.assign(reference, "reviewer-3", now=assigned_at)`. Assignment leaves the listing visible and records the role and time.
+2. After verifying the issue, call `store.resolve(reference, "reviewer-3", now=confirmed_at)` with the same role. This operation confirms a dispute. It records the decision and hides the listing together. It does not dismiss or reinstate a listing.
+3. Inspect `store.history(reference)` locally for the ordered event types, role aliases and UTC times. Same-role retries of the current action preserve the first timestamp. No reassignment or backwards timestamps are allowed.
+
+The older `confirm_dispute` operation remains available for unassigned reports. It cannot bypass an open assignment. Historical confirmations without recorded events retain an empty history. Keep a backup of the private database before using the new schema. Do not run earlier writers against a queue with open assignments. No deadlines or automatic cleanup are configured.
 
 ## Offline analytics checks
 

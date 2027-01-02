@@ -92,6 +92,25 @@ def test_private_receipt_and_trusted_confirmation(local_request, database):
     assert local_request("POST", headers=HEADERS, json=REPORT).status_code == 404
 
 
+def test_operator_history_stays_private(local_request, database):
+    receipt = local_request("POST", headers=HEADERS, json=REPORT).json()["reference"]
+    store = CorrectionStore(database, LISTINGS)
+    operator = "reviewer-3"
+    store.assign(receipt, operator, now=NOW)
+    assert local_request("GET", "/api/available").json() == {"ids": ["au-01"]}
+    assert local_request("POST", headers=HEADERS, json=REPORT).json() == {"reference": receipt}
+    extra = dict(REPORT, operator=operator)
+    denied = local_request("POST", headers=HEADERS, json=extra)
+    assert denied.status_code == 422
+    assert denied.json() == {"detail": "Invalid report"}
+    assert local_request("GET", f"/api/reports/{receipt}/history").status_code == 404
+    assert store.history(receipt) == [("assigned", operator, NOW.isoformat())]
+    store.resolve(receipt, operator, now=NOW + timedelta(minutes=1))
+    assert local_request("GET", "/api/available", now=NOW + timedelta(minutes=2)).json() == {
+        "ids": []
+    }
+
+
 def test_expiry(local_request):
     cutoff = NOW + timedelta(hours=1)
     assert local_request("GET", "/api/available", now=cutoff).json() == {"ids": []}
