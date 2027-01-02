@@ -109,10 +109,11 @@ async function copy() {
   <aside v-if="showSponsor && !validation" class="sponsor" aria-label="Sponsored placement">
     <div id="sponsor-disclosure">
       <strong>Sponsored by CogTeo</strong>
+      <p>{{ au ? 'Preparing for a school entrance test in Sydney?' : 'Preparing for the UPSC exam in Delhi?' }}</p>
       <p>CityTau and CogTeo share the same owner.</p>
     </div>
     <a :href="au ? 'https://cogteo.com/au' : 'https://cogteo.com/in'"
-      rel="noreferrer" aria-describedby="sponsor-disclosure">
+      rel="noreferrer sponsored" aria-describedby="sponsor-disclosure">
       Explore CogTeo {{ au ? 'Australia' : 'India' }}
     </a>
   </aside>

@@ -95,3 +95,54 @@ test('snapshots cannot alter the event buffer', () => {
   snapshot.length = 0
   assert.deepEqual(r.events(), [view])
 })
+
+const list = {...screen, detail:false, sponsor:true}
+const paid = {...view, event:'citytau_sponsor_click'}
+
+test('sponsor actions are distinct from directions in each market', () => {
+  for (const market of ['in','au']) {
+    const r = createRecorder(origin)
+    const path = '/'+market
+    r.consent(true)
+    r.view({...list, path, destination:'ignored'})
+    r.directions()
+    r.sponsor()
+    assert.deepEqual(r.events(), [{...view, market}, {...paid, market}])
+    r.view({...list, path, detail:true})
+    r.sponsor()
+    r.directions()
+    assert.deepEqual(r.events(), [{...view, market}, {...paid, market}, {...click, market}])
+  }
+})
+
+test('invalid, absent or stale placements cannot count sponsor clicks', () => {
+  for (const change of [
+    {sponsor:undefined}, {sponsor:false}, {sponsor:1}, {sponsor:'true'},
+    {eligible:false}, {detail:0}, {path:'/au'}, {path:'/in/missing'}, {origin:'https://cogteo.com'}
+  ]) {
+    const r = createRecorder(origin)
+    r.consent(true)
+    r.sponsor()
+    r.view(list)
+    r.view({...list, ...change})
+    r.sponsor()
+    assert.deepEqual(r.events(), [view])
+  }
+})
+
+test('sponsor events require consent at first view and cannot replay after withdrawal', () => {
+  for (const granted of [false,true]) {
+    const r = createRecorder(origin)
+    r.consent(granted)
+    r.view(list)
+    r.sponsor()
+    assert.deepEqual(r.events(), granted ? [view, paid] : [])
+    r.consent(false)
+    r.sponsor()
+    r.consent(true)
+    r.sponsor()
+    r.view(list)
+    r.sponsor()
+    assert.deepEqual(r.events(), [])
+  }
+})

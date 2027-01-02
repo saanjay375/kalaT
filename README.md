@@ -58,6 +58,8 @@ Separate test code models consent and attribution in memory. Each eligible docum
 
 ## Preview sponsorship
 
+Delhi asks about UPSC preparation and Sydney asks about school entrance tests. The offline browser checks distinguish sponsor activations on eligible results pages from directions on details. They intercept both before navigation. The test recorder requires consent and stores only the event name, portal and market in memory. The application sends no click reports.
+
 One labelled CogTeo placement appears below the filters on valid result pages with matches. It discloses common ownership. It is separate from listing selection, order and counts. The link uses the market path without visitor filters, referral parameters or a referring URL. Choosing the link leaves the preview. No sponsor resources are fetched to render the placement.
 
 To compare builds, set `VITE_SHOW_SPONSOR=0` in the shell before both `npm run build` and the browser verification command. Unset it and rebuild to restore the placement. Restart the preview after each build. The local checks verify the link destination and disclosure without validating the external service.
