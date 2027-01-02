@@ -20,6 +20,12 @@ The local queue stores the listing ID, category, first submission time in UTC, r
 
 There is no automatic deletion. Listing expiry, market pauses and confirmed disputes do not erase the report. Restrict access to the local account and its backups. Before using real data, define retention, deletion and moderation responsibilities and keep confirmed suppression independent of report cleanup. No public submissions are enabled.
 
+## Offline analytics checks
+
+The browser suite observes both markets before consent, including filter, detail and return navigation. It checks loopback requests, cookies and browser storage for one second per view in isolated contexts with service workers blocked. This bounded check cannot rule out later activity.
+
+Separate test code models consent and attribution in memory. Each eligible document may count one view and one event per deliberate directions activation. The observer records only the event name, portal and market. It prevents outbound navigation, discards its buffer on withdrawal and never replays earlier activity. No analytics client, consent interface or event collector is installed in the preview. These checks do not verify live analytics configuration.
+
 ## Preview sponsorship
 
 One labelled CogTeo placement appears below the filters on valid result pages with matches. It discloses common ownership. It is separate from listing selection, order and counts. The link uses the market path without visitor filters, referral parameters or a referring URL. Choosing the link leaves the preview. No sponsor resources are fetched to render the placement.
