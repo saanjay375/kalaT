@@ -164,7 +164,7 @@ async function copy() {
       <h2 v-if="current">{{ item.name }}</h2>
       <h3 v-else><a :href="link(applied,item.id)">{{ item.name }}</a></h3>
       <p>{{ when(item) }}</p>
-      <p v-if="current">{{ item.summary }}</p>
+      <p v-if="item.summary">{{ item.summary }}</p>
       <div class="features"><span v-for="feature in item.features" :key="feature">{{ feature }}</span></div>
       <b>{{ formatCost(item) }}</b>
       <ListingDetails v-if="current" :item="item" :catalogue="rows" />
@@ -197,6 +197,7 @@ async function copy() {
 </template>
 
 <style scoped>
+article > p { overflow-wrap: anywhere; }
 #share-scope { font-size: 14px; }
 .alternatives {
   display: flex;

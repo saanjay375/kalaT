@@ -44,6 +44,8 @@ For nonempty results the catalogue sends the remaining time to the first visible
 
 An automatic refresh keeps the correction form, pending submission and any receipt in memory for the same surviving detail. Leaving the page or losing that detail clears the form state. A stale response is withheld and retried once before showing Retry.
 
+Result cards show the same short description as the detail page. You can compare study spaces or check what to bring to an event before opening it.
+
 An open results page keeps unfinished filter edits in memory across a refresh or retry. Results and copied links use the last applied filters until you select Apply filters. Reset or leaving the page discards the draft.
 
 ## Regional preview pages

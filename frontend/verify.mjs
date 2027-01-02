@@ -208,6 +208,19 @@ try {
       await page.waitForFunction(n => document.querySelectorAll('article').length===n,count)
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
     }
+    async function verifySummaries(ids) {
+      const cards = page.locator('article')
+      assert.equal(await cards.count(),ids.length)
+      const text = await page.locator('body').innerText()
+      for (const item of examples) {
+        const index = ids.indexOf(item.id)
+        assert.equal(text.split(item.summary).length - 1,index < 0 ? 0 : 1,item.id)
+        if (index < 0) continue
+        const card = cards.nth(index)
+        assert.ok(await card.getByRole('heading',{name:item.name,exact:true}).isVisible())
+        assert.ok(await card.getByText(item.summary,{exact:true}).isVisible())
+      }
+    }
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'clipboard', {value:{
         writeText: async value => {
@@ -280,6 +293,7 @@ try {
       await verifyShare(url+query)
       await choicesShown.first().press('Enter')
       await check(1)
+      await verifySummaries([expected])
       assert.equal(page.url(),url+choices[0][2])
       assert.equal(new URL(await page.locator('article h3 a').getAttribute('href'),url)
         .searchParams.get('id'),expected)
@@ -300,6 +314,7 @@ try {
     await verifySponsor(page)
     await page.goto(url+'/in')
     await check(6)
+    await verifySummaries(examples.filter(item=>item.market==='in').map(item=>item.id))
     if(process.env.PREVIEWS) await page.screenshot({path:process.env.PREVIEWS+'/delhi-'+width+'.png'})
     await page.locator('select').selectOption({label:'Rajinder Nagar'})
     await page.locator('input[type=time]').fill('01:00')
@@ -326,6 +341,7 @@ try {
     await page.locator('article h3 a').click()
     await page.getByText('Back to results').waitFor()
     await page.getByText('Last checked (sample)').waitFor()
+    await verifySummaries(['in-04'])
     await verifySponsor(page)
     await page.getByText('No verified business number').waitFor()
     assert.equal(await page.locator('a[href^="tel:"]').count(),0)
@@ -366,6 +382,7 @@ try {
     await page.getByText('Price unknown').waitFor()
     await page.locator('nav a[href="/au"]').click()
     await check(6)
+    await verifySummaries(examples.filter(item=>item.market==='au').map(item=>item.id))
     assert.deepEqual(await page.locator('article b').allTextContents(),
       ['Free','A$12.50 / person','Free','A$5 / person','Price unknown','Free'])
     if(process.env.PREVIEWS) await page.screenshot({path:process.env.PREVIEWS+'/sydney-'+width+'.png'})
@@ -379,9 +396,16 @@ try {
     await page.locator('form button').click()
     await check(2)
     await verifySponsor(page,'au')
+    await verifySummaries(['au-01','au-03'])
+    await page.getByRole('link',{name:/Twilight Kite Picnic/}).click()
+    await page.getByText('Back to results').waitFor()
+    await verifySummaries(['au-03'])
+    await page.getByText('Back to results').click()
+    await check(2)
     await page.locator('select').selectOption({label:'Harris Park'})
     await page.locator('form button').click()
     await page.getByText('No matches in this sample').waitFor()
+    await verifySummaries([])
     await verifySponsor(page)
     await page.getByText('Show all Sydney examples').click()
     await check(6)
@@ -515,6 +539,29 @@ try {
     await page.getByText('No current examples in Sydney').waitFor()
     await page.clock.fastForward(3600001)
     assert.equal(refreshes,2)
+
+    // The expired event's summary must disappear even while the list reloads.
+    await page.route(auCatalogue, route=>route.fulfill({
+      headers,json:{items:[...items('au-01').items,...items('au-02').items]},
+    }),{times:1})
+    await page.goto(url+'/au')
+    await check(2)
+    await verifySummaries(['au-01','au-02'])
+    let releaseList
+    const listPending = new Promise(resolve=>{ releaseList=resolve })
+    await page.route(auCatalogue, async route=>{
+      await listPending
+      await route.fulfill({headers,json:items('au-02')})
+    },{times:1})
+    try {
+      await page.clock.fastForward(3600001)
+      await page.getByText(/Checking listings/).waitFor()
+      await verifySummaries([])
+    } finally {
+      releaseList()
+    }
+    await check(1)
+    await verifySummaries(['au-02'])
 
     // Expiry elsewhere in the market must not lose a pending report or
     // the acknowledgement for a detail that remains available.
