@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>CityTau | Guest preview</title>
+  <script>
+    window.addEventListener('error', function (event) {
+      if (event.target instanceof HTMLScriptElement) {
+        const fail = () => {
+          const app = document.getElementById('app')
+          if (app && !app.hasAttribute('data-v-app')) {
+            app.innerHTML = '<p>CityTau could not load. Check your connection and <a href="">try again</a>.</p>'
+          }
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fail)
+        else fail()
+      }
+      if (event.target instanceof HTMLLinkElement && event.target.rel === 'stylesheet') {
+        const warn = () => document.getElementById('style-error').hidden = false
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', warn)
+        else warn()
+      }
+    }, true)
+  </script>
+</head>
+<body>
+  <aside id="style-error" hidden role="alert">Styles could not load. <a href="">Reload styles</a></aside>
+  <div id="app" role="main">
+    <p>Opening CityTau…</p>
+    <noscript>Enable JavaScript to use this local preview.</noscript>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
