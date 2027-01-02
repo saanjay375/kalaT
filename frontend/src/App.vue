@@ -1,6 +1,6 @@
 <script setup>
 import {onBeforeUnmount, onMounted, ref} from 'vue'
-import {readFilters, resolveArea, searchParams, matches, formatCost} from './discovery.js'
+import {readFilters, resolveArea, searchParams, matches, formatCost, filterAlternatives} from './discovery.js'
 import {areas as marketAreas, marketForPath} from './catalogue.js'
 import ListingDetails from './ListingDetails.vue'
 import ReportCorrection from './ReportCorrection.vue'
@@ -22,6 +22,13 @@ const applied = readFilters(market, params)
 applied.area = resolveArea(market, applied.area, areas)
 const rows = props.catalogue
 const filtered = rows.filter(item => matches(item, applied))
+const alternatives = rows.length && !filtered.length ? filterAlternatives(market,rows,applied) : []
+const labels = {
+  area: au ? 'Any suburb' : 'Any locality',
+  date: 'Any date',
+  time: 'Any time',
+  max: 'No price limit',
+}
 const current = filtered.find(item => item.id === params.get('id'))
 const correction = props.correctionFor(current?.id)
 const invalid = params.has('id') && !current
@@ -170,7 +177,20 @@ async function copy() {
   </section>
   <section class="empty" v-else-if="!filtered.length">
     <h3>No matches in this sample</h3>
-    <p>Try a different {{ au?'date or suburb':'time or locality' }}, or increase your budget.</p>
+    <template v-if="alternatives.length">
+      <p>Remove one filter and keep the others.</p>
+      <ul class="alternatives">
+        <li v-for="option in alternatives" :key="option.key">
+          <a :href="link(option.filters)" :aria-describedby="option.key === 'max' ? 'price-note' : undefined">
+            {{ labels[option.key] }} · {{ option.count }} {{ option.count === 1 ? 'result' : 'results' }}
+          </a>
+        </li>
+      </ul>
+      <p v-if="alternatives.some(option => option.key === 'max')" id="price-note">
+        Removing the price limit may include listings with unknown prices.
+      </p>
+    </template>
+    <p v-else>Try a different {{ au?'date or suburb':'time or locality' }}, or increase your budget.</p>
     <a :href="'/'+market">Show all {{ city }} examples</a>
   </section>
   <footer>CityTau · Local preview only</footer>
@@ -178,6 +198,28 @@ async function copy() {
 
 <style scoped>
 #share-scope { font-size: 14px; }
+.alternatives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.empty a { display: inline-flex; align-items: center; min-height: 44px; }
+.empty a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.alternatives a {
+  background: #fff6e8;
+  border: 1px solid #dfbd99;
+  border-radius: 12px;
+  padding: 10px 14px;
+  color: #683914;
+}
+.alternatives a:hover { background: #ffebce; }
+#price-note { font-size: 14px; margin-bottom: 4px; }
+@media (max-width: 670px) {
+  .alternatives li, .alternatives a { width: 100%; }
+}
 .sponsor {
   display: flex;
   flex-wrap: wrap;
