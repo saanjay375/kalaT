@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node --test",
     "build": "vite build",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "uv run --project ../backend --locked python ../backend/preview.py"
   },
   "dependencies": {
     "vue": "3.5.49"

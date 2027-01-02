@@ -1,5 +1,5 @@
 import {createApp} from 'vue'
-import App from './App.vue'
+import GuestPreview from './GuestPreview.vue'
 import './styles.css'
 
-createApp(App).mount('#app')
+createApp(GuestPreview).mount('#app')

@@ -2,14 +2,20 @@
 import {reactive, ref} from 'vue'
 import {readFilters, searchParams, matches} from './discovery.js'
 import {examples} from './examples.js'
+import ListingDetails from './ListingDetails.vue'
+import ReportCorrection from './ReportCorrection.vue'
+
+const props = defineProps({ available: { type: Set, required: true } })
+const emit = defineEmits(['refresh'])
 
 const path = location.pathname.replace(/\/$/, '')
 const unknownPath = !['','/in','/au'].includes(path)
 const au = path === '/au' || path.startsWith('/au/')
 const market = au ? 'au' : 'in'
 const city = au ? 'Sydney' : 'Delhi'
-const rows = examples.filter(item => item.market === market)
-const areas = [...new Set(rows.map(item => item.area))].sort()
+const catalogue = examples.filter(item => item.market === market)
+const areas = [...new Set(catalogue.map(item => item.area))].sort()
+const rows = catalogue.filter(item => props.available.has(item.id))
 const params = new URLSearchParams(location.search)
 const applied = readFilters(market, params)
 if (!areas.includes(applied.area)) applied.area = ''
@@ -81,7 +87,7 @@ async function copy() {
     <p>{{ au?'6–7 February 2027 · Sydney time':'Monthly library seats · Delhi time' }}</p>
   </section>
   <p class="notice">Guest preview · Fictional listings and prices</p>
-  <form v-if="!current" @submit.prevent="submit">
+  <form v-if="!current && rows.length" @submit.prevent="submit">
     <label>{{ au?'Suburb':'Locality' }}
       <select v-model="form.area">
         <option value="">All {{ city }}</option>
@@ -107,7 +113,7 @@ async function copy() {
   <p role="status">{{ share }}</p>
   <p v-if="unknownPath">Page unavailable. Showing the {{ city }} guide.</p>
   <p v-if="invalidFilters">Some filters in this link were invalid and have been cleared.</p>
-  <p v-if="invalid">This example isn’t in your results. Choose another below.</p>
+  <p v-if="invalid">This example isn’t in your results. It may no longer be available.</p>
   <p v-if="!current && applied.max">Listings with unknown prices are excluded.</p>
   <div class="grid" :class="{detail:current}">
     <article v-for="item in results" :key="item.id">
@@ -118,10 +124,15 @@ async function copy() {
       <p v-if="current">{{ item.summary }}</p>
       <div class="features"><span v-for="feature in item.features" :key="feature">{{ feature }}</span></div>
       <b>{{ cost(item.priceMinor) }}</b>
-      <p v-if="current">Source: fictional example. No verified contact, address or booking is available.</p>
+      <ListingDetails v-if="current" :item="item" />
+      <ReportCorrection v-if="current" :listing-id="item.id" @unavailable="emit('refresh')" />
     </article>
   </div>
-  <section class="empty" v-if="!filtered.length">
+  <section class="empty" v-if="!rows.length">
+    <h3>No current examples in {{ city }}</h3>
+    <p>Check back when the sample catalogue is updated.</p>
+  </section>
+  <section class="empty" v-else-if="!filtered.length">
     <h3>No matches in this sample</h3>
     <p>Try a different {{ au?'date or suburb':'time or locality' }}, or increase your budget.</p>
     <a :href="'/'+market">Show all {{ city }} examples</a>

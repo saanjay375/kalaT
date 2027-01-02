@@ -2,7 +2,11 @@
 
 ## Guest discovery
 
-From `frontend` with Node 22.12+ run `npm ci`, `npm test`, `npm run build`, then `npm run preview`. Open the printed loopback URL at `/in` or `/au`. For browser regression tests run `node verify.mjs` after building with Playwright Chromium installed, or set `BROWSER_CHANNEL=msedge` for installed Edge. Production-style previews require an index fallback for both paths. There is no API, account or live availability in this fictional dataset.
+Install uv, Python 3.12 or 3.13 and Node 22.12+. From `frontend` run `npm ci`, `npm test`, `npm run build`, then `npm run preview`. Visit http://127.0.0.1:8000/in or http://127.0.0.1:8000/au. Restart the preview after rebuilding. It serves the built site and a local API for fictional examples only.
+
+After building, run `uv run --locked python verify_ui.py` from `backend` with Playwright Chromium installed, or set `BROWSER_CHANNEL=msedge` for installed Edge. The browser tests use a disposable database and a fixed January 2027 clock. The interactive preview uses the current time. Delhi examples expire on 1 March 2027 at midnight Delhi time and Sydney events at their respective end times. Maps links specify only the neighbourhood. No example has a verified public business number.
+
+The preview checks availability through `GET /api/available`. Guests can submit an example ID and an issue category to `POST /api/reports`. Reports are stored in `~/.citytau/reports.sqlite` outside the checkout. Keep this directory private. Repeated reports of the same issue share a receipt. Pending reports do not remove a listing. Only a trusted local operator can call `CorrectionStore.confirm_dispute(reference)` to hide the listing on the next availability check. Never reuse IDs. This demonstration distributes all fictional examples in the browser bundle. It cannot protect real or private data and must stay on loopback.
 
 Links retain the applied area, budget, local time or calendar date and selected example. A zero budget finds only free options. Unknown fees are excluded with any maximum. Delhi closing times are exclusive. Sydney dates refer to the event start in local time. The example weekend is fixed for reproducible tests.
 
