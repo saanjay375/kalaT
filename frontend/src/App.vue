@@ -31,6 +31,8 @@ const link = (filters, id) => {
 const listURL = link(applied)
 const invalidFilters = ['time','date','area','max'].some(key =>
   params.get(key) && params.get(key) !== applied[key])
+const showSponsor = import.meta.env.VITE_SHOW_SPONSOR !== '0' && filtered.length > 0 &&
+  !current && !invalid && !unknownPath && !invalidFilters
 const shareURL = new URL(link(applied,current?.id), location.origin).href
 history.replaceState(null,'',shareURL)
 const budget = ref(null)
@@ -109,6 +111,16 @@ async function copy() {
     <a :href="'/'+market">Reset</a>
     <span v-if="validation" id="amount-error" role="alert">{{ validation }}</span>
   </form>
+  <aside v-if="showSponsor && !validation" class="sponsor" aria-label="Sponsored placement">
+    <div id="sponsor-disclosure">
+      <strong>Sponsored by CogTeo</strong>
+      <p>CityTau and CogTeo share the same owner.</p>
+    </div>
+    <a :href="au ? 'https://cogteo.com/au' : 'https://cogteo.com/in'"
+      rel="noreferrer" aria-describedby="sponsor-disclosure">
+      Explore CogTeo {{ au ? 'Australia' : 'India' }}
+    </a>
+  </aside>
   <div class="row">
     <a v-if="current" :href="listURL">Back to results</a>
     <h2 v-else>{{ au?'Weekend events':'Study libraries' }} <small>{{ filtered.length }}</small></h2>
@@ -148,4 +160,28 @@ async function copy() {
 
 <style scoped>
 #share-scope { font-size: 14px; }
+.sponsor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 16px;
+  margin-top: 16px;
+  padding: 10px 16px;
+  border: 1px solid #ecd9c4;
+  border-radius: 14px;
+  background: #fffbf5;
+  color: #683914;
+  font-size: 15px;
+}
+.sponsor p { margin: 0; font-size: 14px; color: #664f42; }
+.sponsor a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #803912;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sponsor a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 </style>

@@ -20,6 +20,12 @@ The local queue stores the listing ID, category, first submission time in UTC, r
 
 There is no automatic deletion. Listing expiry, market pauses and confirmed disputes do not erase the report. Restrict access to the local account and its backups. Before using real data, define retention, deletion and moderation responsibilities and keep confirmed suppression independent of report cleanup. No public submissions are enabled.
 
+## Preview sponsorship
+
+One labelled CogTeo placement appears below the filters on valid result pages with matches. It discloses common ownership. It is separate from listing selection, order and counts. The link uses the market path without visitor filters, referral parameters or a referring URL. Choosing the link leaves the preview. No sponsor resources are fetched to render the placement.
+
+To compare builds, set `VITE_SHOW_SPONSOR=0` in the shell before both `npm run build` and the browser verification command. Unset it and rebuild to restore the placement. Restart the preview after each build. The local checks verify the link destination and disclosure without validating the external service.
+
 ## Rehearse a market pause
 
 Set `CITYTAU_DISABLED_MARKET` to `in` or `au` before starting the local preview. Restart the preview and reload the page. The paused market has no available examples and its correction requests return 404. The other market remains usable. Both routes and all fictional assets remain in the build. Unset the variable and restart to restore access. Any other value fails startup. Keep stable, unique IDs prefixed with the matching market.
