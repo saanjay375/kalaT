@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {examples} from '../src/examples.js'
+import {checkShareValue} from './share.mjs'
 
 // The caller owns this fresh page. No system clipboard or external service is used.
 export async function verifyReopen(page,url) {
@@ -41,10 +42,10 @@ export async function verifyReopen(page,url) {
     const disclosure = await page.locator('#share-scope').innerText()
     assert.match(disclosure,/applied filters, including any budget/i)
     assert.match(disclosure,detail ? /selected listing/i : /no individual listing/i)
-    assert.equal(page.url(),expected)
+    checkShareValue(page.url(),expected)
     await button.click()
     const copied = await page.evaluate(()=>window.copiedURL)
-    assert.equal(copied,expected)
+    checkShareValue(copied,expected)
     return copied
   }
 
