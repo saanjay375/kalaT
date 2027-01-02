@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatCost, matches, readFilters, searchParams, validBilling } from "../src/discovery.js";
+import { formatCost, matches, readFilters, resolveArea, searchParams, validBilling } from "../src/discovery.js";
 
 const library = {
   market: "in",
@@ -150,5 +150,41 @@ test("safe integer boundary preserves adjacent paise and cents in labels and fil
     assert.equal(matches(highest, { max: "90071992547409.91" }), true);
     assert.equal(matches(highest, { max: "90071992547409.90" }), false);
     assert.equal(matches(lower, { max: "90071992547409.90" }), true);
+  }
+});
+
+const delhi = ["Rajinder Nagar", "Old Rajinder Nagar", "Mukherjee Nagar"];
+const sydney = ["Harris Park", "Parramatta", "Blacktown", "Westmead"];
+
+test("Delhi aliases match catalogue spellings and keep Old Rajinder Nagar distinct", () => {
+  for (const [canonical, variants] of [
+    ["Rajinder Nagar", ["Rajendra Nagar", "Rajender Nagar"]],
+    ["Old Rajinder Nagar", ["Old Rajendra Nagar", "Old Rajender Nagar", "ORN"]],
+    ["Mukherjee Nagar", ["Mukerjee Nagar", "Mukherji Nagar"]],
+  ]) {
+    for (const value of [canonical, ...variants]) {
+      assert.equal(resolveArea("in", value, delhi), canonical);
+      assert.equal(resolveArea("in", value.toUpperCase(), delhi), canonical);
+    }
+  }
+  assert.equal(resolveArea("in", "ORN", ["Rajinder Nagar"]), "");
+  assert.equal(resolveArea("in", "Rajendra Nagar", ["Old Rajinder Nagar"]), "");
+});
+
+test("area matching folds whitespace, case and compatibility characters", () => {
+  assert.equal(resolveArea("in", "  old\tRAJENDRA  nagar ", delhi), "Old Rajinder Nagar");
+  assert.equal(resolveArea("in", "\uff2f\uff32\uff2e", delhi), "Old Rajinder Nagar");
+  assert.equal(resolveArea("au", " hARRIS\u00a0  park ", sydney), "Harris Park");
+  assert.equal(resolveArea("au", "\uff30arramatta", sydney), "Parramatta");
+  for (const label of sydney) assert.equal(resolveArea("au", label, sydney), label);
+});
+
+test("area resolution stays within the supplied market and avoids partial matches", () => {
+  assert.equal(resolveArea("au", "ORN", sydney), "");
+  assert.equal(resolveArea("in", "Harris Park", delhi), "");
+  assert.equal(resolveArea("au", "ORN", ["Old Rajinder Nagar"]), "");
+  assert.equal(resolveArea("in", "ORN", []), "");
+  for (const value of ["", "  ", "Nagar", "Rajinder", "Old Rajinder Nagar East"]) {
+    assert.equal(resolveArea("in", value, delhi), "");
   }
 });
