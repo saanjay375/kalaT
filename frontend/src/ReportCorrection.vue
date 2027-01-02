@@ -58,7 +58,7 @@ async function submit() {
       </label>
       <button ref="submitButton" aria-describedby="report-storage" class="primary" :aria-disabled="sending">{{ sending ? 'Sending…' : 'Report correction' }}</button>
     </form>
-    <p v-if="failed" role="alert">Couldn’t send report. Check your connection and try again.</p>
+    <p v-if="failed" role="alert">We couldn’t confirm your report. Send it again with the same reason. Repeat reports share one receipt.</p>
     <div role="status">
       <p v-if="receipt" ref="confirmation" tabindex="-1">Report received. Reference {{ receipt }}</p>
     </div>

@@ -443,20 +443,50 @@ try {
     assert.equal(await send.getAttribute('aria-describedby'),'report-storage')
     await page.getByText(/issue category, report time, reference and review status until deleted/).waitFor()
     await issue.selectOption('price')
-    await page.route(url+'/api/reports', route=>route.abort(),{times:1})
+    const reportsURL = url+'/api/reports'
+    const receipt = page.getByText(/Report received\. Reference/)
+    const unconfirmed = page.getByText('We couldn’t confirm your report. Send it again with the same reason. Repeat reports share one receipt.',{exact:true})
+    await page.route(reportsURL, route=>route.abort(),{times:1})
     await send.click()
-    await page.getByText(/Couldn’t send report/).waitFor()
+    await unconfirmed.waitFor()
     assert.ok(await send.evaluate(el=>el===document.activeElement))
-    const posted = page.waitForRequest(url+'/api/reports')
+
+    // Let the local handler save the report but drop its reply. The first
+    // alert must clear before the second failure can satisfy the wait.
+    async function dropSavedReply(reason) {
+      let reference
+      await page.route(reportsURL,async route=>{
+        const response = await route.fetch({maxRedirects:0})
+        assert.equal(response.status(),200)
+        reference = (await response.json()).reference
+        await unconfirmed.waitFor({state:'hidden'})
+        await route.abort()
+      },{times:1})
+      const dropped = page.waitForEvent('requestfailed',request=>request.url()===reportsURL)
+      await send.press('Enter')
+      await dropped
+      await unconfirmed.waitFor()
+      assert.ok(/^[a-f0-9]{32}$/.test(reference))
+      assert.equal(await issue.inputValue(),reason)
+      assert.ok(await send.evaluate(el=>el===document.activeElement))
+      assert.equal(await receipt.count(),0)
+      return reference
+    }
+    const savedReference = await dropSavedReply('price')
+
+    const posted = page.waitForRequest(reportsURL)
     await page.keyboard.press('Enter')
     assert.deepEqual((await posted).postDataJSON(),{listing_id:'in-04',category:'price'})
-    const receipt = page.getByText(/Report received\. Reference/)
     await receipt.waitFor()
+    assert.ok((await receipt.innerText())==='Report received. Reference '+savedReference)
+    assert.equal(await unconfirmed.count(),0)
     assert.ok(await receipt.evaluate(el=>el===document.activeElement))
     await page.keyboard.press('Shift+Tab')
     assert.ok(await directions.evaluate(el=>el===document.activeElement))
     await check(1)
-    if(process.env.PREVIEWS) await page.screenshot({path:process.env.PREVIEWS+'/details-'+width+'.png',fullPage:true})
+    if(process.env.PREVIEWS) await page.screenshot({
+      path:process.env.PREVIEWS+'/details-'+width+'.png',fullPage:true,mask:[receipt],
+    })
     await verifyReportPrivacy(list+'&id=in-04')
     await page.reload()
     await page.getByText('Back to results').click()
@@ -567,14 +597,21 @@ try {
     assert.equal(await receipt.count(),0)
     await page.goto(url+'/au?max=15&id=au-01&notes=ignored#private')
     await map.waitFor()
+    // The first attempt reached the queue. A withdrawal before the retry
+    // only confirms that the second attempt could not be accepted.
+    await issue.selectOption('contact')
+    const lostReference = await dropSavedReply('contact')
     await page.route(auCatalogue, route=>route.fulfill({headers,json:items('au-02')}))
-    await page.route(url+'/api/reports', route=>route.fulfill({status:404}))
-    const notSent = page.getByText(/Report not sent/i)
-    await issue.selectOption('hours')
-    await send.press('Enter')
+    await page.route(reportsURL, route=>route.fulfill({status:404}))
+    const notSent = page.getByText('Report not sent on this attempt. The listing was unavailable.',{exact:true})
+    const retryReport = page.waitForRequest(reportsURL)
+    await page.keyboard.press('Enter')
+    assert.deepEqual((await retryReport).postDataJSON(),{listing_id:'au-01',category:'contact'})
     await page.getByText(/This example isn/).waitFor()
     await notSent.waitFor()
     assert.ok(await notSent.evaluate(el=>el===document.activeElement))
+    assert.equal(await unconfirmed.count(),0)
+    assert.ok(!(await page.locator('body').innerText()).includes(lostReference))
     assert.equal(await receipt.count(),0)
     assert.equal(await issue.count(),0)
     await verifySponsor(page)
