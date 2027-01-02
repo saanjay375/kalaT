@@ -13,9 +13,11 @@ const props = defineProps({
   catalogue: { type: Array, required: true },
   correctionFor: { type: Function, required: true },
   draftFor: { type: Function, required: true },
+  rememberNotices: { type: Function, required: true },
 })
 
-const {market, unknownPath} = marketRoute(location.pathname)
+const route = marketRoute(location.pathname)
+const {market} = route
 const au = market === 'au'
 const city = au ? 'Sydney' : 'Delhi'
 const areas = marketAreas[market]
@@ -33,7 +35,6 @@ const labels = {
 }
 const current = filtered.find(item => item.id === params.get('id'))
 const correction = props.correctionFor(current?.id)
-const invalid = params.has('id') && !current
 const link = (filters, id) => {
   const query = searchParams(market, filters)
   if (id) query.set('id', id)
@@ -43,8 +44,12 @@ const listURL = link(applied)
 const draft = props.draftFor(listURL, applied)
 const {form, validation} = draft
 const invalidArea = !!params.get('area') && !applied.area
-const invalidFilters = invalidArea || ['time','date','max'].some(key =>
-  params.get(key) && params.get(key) !== applied[key])
+const {unknownPath, invalidFilters, invalid} = props.rememberNotices({
+  unknownPath: route.unknownPath,
+  invalid: params.has('id') && !current,
+  invalidFilters: invalidArea || ['time','date','max'].some(key =>
+    params.get(key) && params.get(key) !== applied[key]),
+})
 const showSponsor = import.meta.env.VITE_SHOW_SPONSOR !== '0' && filtered.length > 0 &&
   !current && !invalid && !unknownPath && !invalidFilters
 const shareURL = new URL(link(applied,current?.id), location.origin).href

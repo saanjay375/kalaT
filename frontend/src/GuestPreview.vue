@@ -39,6 +39,16 @@ function draftFor(listURL, applied) {
   return draft
 }
 
+// App rewrites the address and unmounts during rechecks. Keep only the reasons
+// for the fallback in this document, never the discarded query or listing ID.
+const notices = {unknownPath:false, invalidFilters:false, invalid:false}
+function rememberNotices(next) {
+  notices.unknownPath ||= next.unknownPath
+  notices.invalidFilters ||= next.invalidFilters
+  notices.invalid ||= next.invalid
+  return notices
+}
+
 const results = ref(null)
 const retry = ref(null)
 const reportNotSent = ref(false)
@@ -145,7 +155,7 @@ onUnmounted(() => {
     Report not sent on this attempt. The listing was unavailable.
   </p>
   <App v-if="catalogue" ref="results" :catalogue="catalogue" :correction-for="correctionFor"
-    :draft-for="draftFor" @recheck="manualCheck" />
+    :draft-for="draftFor" :remember-notices="rememberNotices" @recheck="manualCheck" />
   <section v-else-if="failed">
     <p role="alert">Couldn’t load listings. Check your connection and retry.</p>
     <button ref="retry" class="primary" @click="manualCheck">Retry</button>
