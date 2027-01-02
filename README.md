@@ -95,6 +95,8 @@ On a loaded guide, press Tab and then Enter to skip the navigation and filters. 
 
 Sydney events are filtered by the date they start in Sydney. An overnight event shows both dates. The UTC offset applies to the whole range unless the clocks change, in which case both offsets appear. Events with nonzero seconds show seconds at both ends.
 
+Delhi's **Open at** filter checks the venue's opening hours. Each monthly fee has a separate access note on the card and the detail page. In fictional library payloads, `monthlyAccess` accepts `"full"` or a slot such as `{"slot":"8 hours per day"}`. Missing or null means the included hours are unknown. A matching venue time and price cannot guarantee an available seat or a specific slot. Sydney records omit this field.
+
 ## When filters return no matches
 
 If removing one filter would reveal current listings, the empty results page offers that change with the matching count. Each link keeps the other applied filters. Removing the price limit can reveal unknown fees. The visitor chooses whether to change filters. When clearing the only filter would show the whole market, the existing show-all link handles that case.

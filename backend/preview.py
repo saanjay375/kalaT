@@ -47,6 +47,11 @@ class Fixture(BaseModel):
         return values
 
 
+class MonthlySlotFixture(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    slot: Label
+
+
 class LibraryFixture(Fixture):
     id: str = Field(pattern=r"^in-[0-9]{2}$")
     area: Literal["Mukherjee Nagar", "Old Rajinder Nagar", "Rajinder Nagar"]
@@ -55,6 +60,7 @@ class LibraryFixture(Fixture):
     unit: Literal["month"]
     open: Clock
     close: Clock
+    monthlyAccess: Literal["full"] | MonthlySlotFixture | None = None
 
 
 class EventFixture(Fixture):
@@ -170,7 +176,7 @@ def create_app(dist: Path, db: Path, clock: Callable[[], datetime] = utc_now) ->
         if rows:
             remaining = min(visible[item.id] for item in rows) - now
             response.headers["X-CityTau-Refresh-Ms"] = str(remaining // timedelta(milliseconds=1))
-        return {"items": [item.model_dump() for item in rows]}
+        return {"items": [item.model_dump(exclude_unset=True) for item in rows]}
 
     @app.post("/api/reports")
     def submit(report: Report):

@@ -63,6 +63,11 @@ function text(value) {
 }
 
 function validRow(row, market, fields) {
+  if (market === 'in' && row != null && Object.hasOwn(row,'monthlyAccess')) {
+    const access = row.monthlyAccess
+    if (access !== null && access !== 'full' && !(exactKeys(access,['slot']) && text(access.slot))) return false
+    fields = fields.concat('monthlyAccess')
+  }
   if (!exactKeys(row,fields) || row.market !== market || !validBilling(row) ||
       typeof row.id !== 'string' || !new RegExp('^' + market + '-[0-9]{2}$').test(row.id) ||
       !areas[market].includes(row.area) || !text(row.name) || !/^Demo · \S/.test(row.name) ||
@@ -88,7 +93,11 @@ export function parseCatalogue(payload, market) {
   for (const row of payload.items) {
     if (!validRow(row,market,fields) || ids.has(row.id)) throw new TypeError('Invalid listing')
     ids.add(row.id)
-    rows.push(Object.freeze({...row, features:Object.freeze([...row.features])}))
+    const copy = {...row, features:Object.freeze([...row.features])}
+    if (copy.monthlyAccess && typeof copy.monthlyAccess === 'object') {
+      copy.monthlyAccess = Object.freeze({slot:copy.monthlyAccess.slot})
+    }
+    rows.push(Object.freeze(copy))
   }
   validated.add(rows)
   return Object.freeze(rows)

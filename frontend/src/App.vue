@@ -133,7 +133,8 @@ async function copy() {
   <section class="hero" :class="{sydney:au}">
     <strong>{{ city }} &nbsp; / &nbsp; {{ au?'Weekend guide':'Student guide' }}</strong>
     <h1>{{ au?'Your weekend, sorted.':'Find a study spot that fits.' }}</h1>
-    <p>{{ au?'Dates and times in Sydney':'Monthly library seats · Delhi time' }}</p>
+    <p v-if="au">Dates and times in Sydney</p>
+    <p v-else id="venue-hours">Venue hours in Delhi time · Monthly plans may limit access</p>
   </section>
   <p class="notice">Guest preview · Fictional listings and prices</p>
   <form v-if="!current && rows.length" ref="filters" autocomplete="off" @submit.prevent="submit">
@@ -144,7 +145,7 @@ async function copy() {
       </select>
     </label>
     <label v-if="au">Event date<input name="date" type="date" min="0001-01-01" max="9999-12-31" v-model="form.date"></label>
-    <label v-else>Open at<input name="time" type="time" v-model="form.time"></label>
+    <label v-else>Open at<input name="time" type="time" aria-describedby="venue-hours" v-model="form.time"></label>
     <label>{{ au?'Max A$ per person':'Max ₹ per month' }}
       <input ref="budget" name="max" type="text" inputmode="decimal" v-model="form.max" placeholder="Any price"
         :aria-invalid="!!validation" :aria-describedby="validation ? 'amount-error' : undefined"
@@ -183,10 +184,15 @@ async function copy() {
       <strong>{{ item.area }}</strong>
       <h2 v-if="current" :ref="el => outcome = el" id="listing-content" tabindex="-1" :aria-describedby="warningIds">{{ item.name }}</h2>
       <h3 v-else><a :href="link(applied,item.id)">{{ item.name }}</a></h3>
-      <p>{{ when(item) }}</p>
+      <p><template v-if="!au">Venue hours · </template>{{ when(item) }}</p>
       <p v-if="item.summary">{{ item.summary }}</p>
       <div class="features"><span v-for="feature in item.features" :key="feature">{{ feature }}</span></div>
       <b>{{ formatCost(item) }}</b>
+      <p v-if="!au" class="plan-access">
+        <template v-if="item.monthlyAccess === 'full'">Monthly access · All opening hours</template>
+        <template v-else-if="item.monthlyAccess">Monthly access · {{ item.monthlyAccess.slot }}</template>
+        <template v-else>Monthly access unknown. Confirm included hours.</template>
+      </p>
       <ListingDetails v-if="current" :item="item" :catalogue="rows" />
       <ReportCorrection v-if="current" :state="correction" />
     </article>

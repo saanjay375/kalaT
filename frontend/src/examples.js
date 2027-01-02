@@ -2,6 +2,7 @@
 export const examples = [
   {
     id: "in-01",
+    monthlyAccess: "full",
     name: "Demo · Paper Lantern Library",
     market: "in",
     currency: "INR",
@@ -15,6 +16,7 @@ export const examples = [
   },
   {
     id: "in-02",
+    monthlyAccess: { slot: "8 hours per day" },
     name: "Demo · Margin Notes Study Hall",
     market: "in",
     currency: "INR",
@@ -28,6 +30,7 @@ export const examples = [
   },
   {
     id: "in-03",
+    monthlyAccess: null,
     name: "Demo · Indigo Bookmark Library",
     market: "in",
     currency: "INR",

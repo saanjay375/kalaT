@@ -451,6 +451,22 @@ try {
     await page.goto(url+'/in')
     await check(6)
     await verifySummaries(examples.filter(item=>item.market==='in').map(item=>item.id))
+    const access = page.locator('article .plan-access')
+    const full = 'Monthly access · All opening hours'
+    const limited = 'Monthly access · 8 hours per day'
+    const unknown = 'Monthly access unknown. Confirm included hours.'
+    assert.deepEqual(await access.allTextContents(),[full,limited,unknown,unknown,unknown,unknown])
+    assert.equal(await page.locator('input[type=time]').getAttribute('aria-describedby'),'venue-hours')
+    await page.goto(url+'/in?area=Old+Rajinder+Nagar&max=1250&time=21%3A00')
+    await check(1)
+    assert.equal(await access.innerText(),limited)
+    await page.locator('article h3 a').click()
+    await page.getByText('Back to results').waitFor()
+    await check(1)
+    assert.equal(await access.innerText(),limited)
+    await page.getByText('Venue hours · 06:00 – 22:00',{exact:true}).waitFor()
+    await page.goto(url+'/in')
+    await check(6)
     if(process.env.PREVIEWS) await page.screenshot({path:process.env.PREVIEWS+'/delhi-'+width+'.png'})
     await page.locator('select').selectOption({label:'Rajinder Nagar'})
     await page.locator('input[type=time]').fill('01:00')
@@ -477,6 +493,7 @@ try {
     await page.getByText('Back to results').waitFor()
     await page.getByText('Last checked (sample)').waitFor()
     await verifySummaries(['in-04'])
+    assert.equal(await access.innerText(),unknown)
     await verifySponsor(page)
     await page.getByText('No verified business number').waitFor()
     assert.equal(await page.locator('a[href^="tel:"]').count(),0)
@@ -594,6 +611,7 @@ try {
     await page.locator('nav a[href="/au"]').click()
     await check(6)
     await verifySummaries(examples.filter(item=>item.market==='au').map(item=>item.id))
+    assert.equal(await access.count(),0)
     assert.deepEqual(await page.locator('article b').allTextContents(),
       ['Free','A$12.50 / person','Free','A$5 / person','Price unknown','Free'])
     if(process.env.PREVIEWS) await page.screenshot({path:process.env.PREVIEWS+'/sydney-'+width+'.png'})
