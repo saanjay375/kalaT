@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { budgetInput, closingNote, filterAlternatives, formatCost, matches, readFilters, resolveArea, searchParams, validBilling } from "../src/discovery.js";
+import { budgetInput, closingNote, filterAlternatives, formatCost, lowestPriceOption, matches, readFilters, resolveArea, searchParams, validBilling } from "../src/discovery.js";
 import { examples } from "../src/examples.js";
 
 const library = {
@@ -35,6 +35,64 @@ test("closing notes measure venue time left from an applied Delhi clock", () => 
 });
 
 const empty = { area: "", max: "", time: "", date: "" };
+
+test("lowest Delhi price keeps the applied area and overnight time", () => {
+  const applied = Object.freeze({ ...empty, area: library.area, time: "01:59", max: "999" });
+  const night = { ...library, open: "18:00", close: "02:00" };
+  const rows = Object.freeze([
+    { ...night, priceMinor: 150000 },
+    { ...night, area: "Mukherjee Nagar", priceMinor: 0 },
+    { ...library, priceMinor: 100000 },
+    { ...night, unit: "shift", priceMinor: 101000 },
+    night,
+  ]);
+  assert.deepEqual(lowestPriceOption("in", rows, applied), {
+    label: "₹1,200 / month", filters: { ...applied, max: "1200" },
+  });
+});
+
+test("lowest Sydney fee uses the local date and suburb and preserves cents", () => {
+  const applied = Object.freeze({ ...empty, area: event.area, date: "2028-02-29", max: "0" });
+  const rows = [
+    { ...event, starts: "2028-02-28T20:00:00+11:00" },
+    { ...event, area: "Harris Park" },
+    { ...event, priceMinor: null },
+    { ...event, priceMinor: 1250 },
+    { ...event, priceMinor: 1251 },
+  ];
+  assert.deepEqual(lowestPriceOption("au", rows, applied), {
+    label: "A$12.50 / person", filters: { ...applied, max: "12.50" },
+  });
+  assert.equal(lowestPriceOption("au", [...rows, event], applied), null);
+  assert.equal(lowestPriceOption("au", rows, { ...applied, max: "12.50" }), null);
+});
+
+test("price suggestions require a valid cap and an eligible known local fee", () => {
+  assert.equal(lowestPriceOption("in", [library], {}), null);
+  for (const max of ["", "-1", "0.001", "₹100", "90071992547409.92", null, 0]) {
+    assert.equal(lowestPriceOption("in", [library], { ...empty, max }), null);
+  }
+  const applied = { ...empty, max: "0" };
+  const invalid = [
+    { ...event, priceMinor: 100 }, { ...library, priceMinor: null },
+    { ...library, unit: "day" }, { ...library, currency: "AUD" },
+    { ...library, priceMinor: Number.MAX_SAFE_INTEGER + 1 },
+  ];
+  assert.equal(lowestPriceOption("in", [], applied), null);
+  assert.equal(lowestPriceOption("in", invalid, applied), null);
+  assert.deepEqual(lowestPriceOption("in", [...invalid, event, library], applied), {
+    label: formatCost(library), filters: { ...applied, max: "1200" },
+  });
+});
+
+test("budget-only suggestions round-trip an exact cent and the safe integer boundary", () => {
+  for (const [priceMinor, max] of [[1, "0.01"], [Number.MAX_SAFE_INTEGER, "90071992547409.91"]]) {
+    const row = { ...event, priceMinor };
+    const option = lowestPriceOption("au", [row], { ...empty, max: "0" });
+    assert.deepEqual(option, { label: formatCost(row), filters: { ...empty, max } });
+    assert.ok(matches(row, option.filters));
+  }
+});
 
 test("empty links have a predictable shape and omit empty keys", () => {
   for (const market of ["in", "au"]) {

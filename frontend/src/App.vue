@@ -1,6 +1,6 @@
 <script setup>
 import {onBeforeUnmount, onMounted, ref} from 'vue'
-import {budgetInput, closingNote, readFilters, resolveArea, searchParams, matches, formatCost, filterAlternatives} from './discovery.js'
+import {budgetInput, closingNote, lowestPriceOption, readFilters, resolveArea, searchParams, matches, formatCost, filterAlternatives} from './discovery.js'
 import {areas as marketAreas, formatEventTime, marketRoute} from './catalogue.js'
 import ListingDetails from './ListingDetails.vue'
 import ReportCorrection from './ReportCorrection.vue'
@@ -28,6 +28,7 @@ applied.area = resolveArea(market, applied.area, areas)
 const rows = props.catalogue
 const filtered = rows.filter(item => matches(item, applied))
 const alternatives = rows.length && !filtered.length ? filterAlternatives(market,rows,applied) : []
+const budgetOption = filtered.length ? null : lowestPriceOption(market, rows, applied)
 const labels = {
   area: au ? 'Any suburb' : 'Any locality',
   date: 'Any date',
@@ -212,6 +213,10 @@ async function copy() {
   </section>
   <section class="empty" v-else-if="!filtered.length">
     <h3>No matches in this sample</h3>
+    <div v-if="budgetOption" class="budget-option">
+      <p>Lowest listed price that fits your other filters</p>
+      <a :href="link(budgetOption.filters)">Set limit to {{ budgetOption.label }}</a>
+    </div>
     <template v-if="alternatives.length">
       <p>Remove one filter and keep the others.</p>
       <ul class="alternatives">
@@ -225,7 +230,7 @@ async function copy() {
         Removing the price limit may include listings with unknown prices.
       </p>
     </template>
-    <p v-else>Try a different {{ au?'date or suburb':'time or locality' }}, or increase your budget.</p>
+    <p v-else-if="!budgetOption">Try a different {{ au?'date or suburb':'time or locality' }}, or increase your budget.</p>
     <a :href="'/'+market">Show all {{ city }} examples</a>
   </section>
   <footer>CityTau · Local preview only</footer>
@@ -257,6 +262,8 @@ article > p { overflow-wrap: anywhere; }
 }
 .empty a { display: inline-flex; align-items: center; min-height: 44px; }
 .empty a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.budget-option p { margin-bottom: 0; }
+.budget-option a { font-weight: 700; overflow-wrap: anywhere; }
 .alternatives a {
   background: #fff6e8;
   border: 1px solid #dfbd99;
