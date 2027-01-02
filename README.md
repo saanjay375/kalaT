@@ -12,6 +12,12 @@ Links retain the applied area, budget, local time or calendar date and selected 
 
 City photography from Unsplash under the [Unsplash Licence](https://unsplash.com/license) · [Delhi](https://unsplash.com/photos/people-walking-on-brown-concrete-arch-during-daytime-_q0DyZcOlMY) · [Sydney](https://unsplash.com/photos/sydney-opera-house-near-body-of-water-during-daytime-JmuyB_LibRo).
 
+## Rehearse a market pause
+
+Set `CITYTAU_DISABLED_MARKET` to `in` or `au` before starting the local preview. Restart the preview and reload the page. The paused market has no available examples and its correction requests return 404. The other market remains usable. Both routes and all fictional assets remain in the build. Unset the variable and restart to restore access. Any other value fails startup. Keep stable, unique IDs prefixed with the matching market.
+
+Run the full browser suite with the variable unset. It includes keyboard journeys at 320px and 375px with delayed JavaScript and photo delivery. These simulate slow resources and check accessible names, focus and navigation. Screen reader speech and actual connection speeds require separate verification.
+
 ## Offline screening
 
 The proposed GitHub Actions workflow in `ci/catalog.yml` is inactive until a maintainer with workflow access installs it under `.github/workflows/` through a reviewed change. It targets standard GitHub-hosted runners only. The checks cover tracked files with detect-secrets, the dependency lock, installation, licence inventory, lint, formatting and tests. Run `uv pip check` and `uv run --locked python check_licenses.py` after syncing in `backend`. Review new dependencies and their terms before updating the inventory.
