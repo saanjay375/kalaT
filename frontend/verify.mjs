@@ -23,13 +23,15 @@ async function verifyMarketPages(browser) {
   const errors = []
   try {
     await localOnly(page, errors)
-    for (const [path,title,city] of [
+    for (const [path,title,city,status=200] of [
       ['/in','Study libraries · Delhi | CityTau','Delhi'],
       ['/au','Weekend events · Sydney | CityTau','Sydney'],
       ['/','CityTau | Guest preview'],
-      ['/au/missing','CityTau | Guest preview'],
+      ['/in/missing','CityTau | Guest preview',null,404],
+      ['/au/missing','CityTau | Guest preview',null,404],
     ]) {
-      await page.goto(url+path+'?id=private-marker&max=12345')
+      const response = await page.goto(url+path+'?id=private-marker&max=12345')
+      assert.equal(response.status(),status,path)
       assert.equal(await page.title(),title)
       assert.equal(await page.locator('meta[name=robots]').getAttribute('content'),'noindex,nofollow')
       const description = page.locator('meta[name=description]')
@@ -257,10 +259,27 @@ try {
       assert.ok(await page.locator('a').evaluateAll((links,ref)=>links.every(a=>!a.href.includes(ref)),reference))
       await verifyShare(expected)
     }
-    await page.goto(url+'/au/missing')
-    await page.getByText(/Page unavailable/).waitFor()
-    await verifySponsor(page)
-    assert.equal(page.url(),url+'/au')
+    for (const [market,city] of [['in','Delhi'],['au','Sydney']]) {
+      const guide = url+'/'+market
+      const missing = await page.goto(guide+'/missing')
+      assert.equal(missing.status(),404)
+      await page.getByText('Page unavailable. Showing the '+city+' guide.',{exact:true}).waitFor()
+      await check(6)
+      assert.equal(await page.locator('nav [aria-current="page"]').getAttribute('href'),'/'+market)
+      await verifySponsor(page)
+      await verifyShare(guide)
+      await page.locator('article h3 a').first().click()
+      await page.getByRole('link',{name:'Back to results'}).waitFor()
+      assert.equal(page.url(),guide+'?id='+market+'-01')
+      await check(1)
+
+      const invalidQuery = await page.goto(guide+'?id=missing&max=-1')
+      assert.equal(invalidQuery.status(),200)
+      await page.getByText(/Some filters/).waitFor()
+      await page.getByText(/This example isn/).waitFor()
+      assert.equal(await page.getByText(/Page unavailable/).count(),0)
+      await verifyShare(guide,copyResults)
+    }
     for (const [input,canonical,count] of [
       ['/in?area=ORN&max=1300','/in?area=Old+Rajinder+Nagar&max=1300',1],
       ['/in?area=Rajendra+Nagar','/in?area=Rajinder+Nagar',2],

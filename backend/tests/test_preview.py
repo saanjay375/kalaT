@@ -70,8 +70,10 @@ def start_preview(dist, database, *, clock=None):
 
 
 def test_preview_routes(local_request):
-    for path in ["/", "/au", "/in", "/au/", "/in/", "/in/example?id=in-02"]:
-        assert local_request("GET", path).text == "preview"
+    for path in ["/", "/au", "/in", "/au/", "/in/"]:
+        response = local_request("GET", path)
+        assert response.status_code == 200
+        assert response.text == "preview"
     assert local_request("GET", "/assets/test.js").text == "test"
     for path in ["/docs", "/openapi.json", "/listings.json", "/reports.sqlite", "/api/confirm"]:
         assert local_request("GET", path).status_code == 404
@@ -88,10 +90,6 @@ def test_market_pages_use_only_exact_routes(dist, database):
         ("/au?area=private&market=in", "Sydney"),
         ("/au/", "Sydney"),
         ("/?market=in", "preview"),
-        ("/au/in", "preview"),
-        ("/in/au.html", "preview"),
-        ("/in//", "preview"),
-        ("/au//", "preview"),
     ]:
         response = request("GET", path)
         assert response.status_code == 200
@@ -100,11 +98,27 @@ def test_market_pages_use_only_exact_routes(dist, database):
         assert request("GET", path).status_code == 404
 
 
+@pytest.mark.parametrize("regional_pages", [False, True])
+def test_unknown_market_paths_return_generic_404(dist, database, regional_pages):
+    if regional_pages:
+        (dist / "in.html").write_text("Delhi")
+        (dist / "au.html").write_text("Sydney")
+    request = start_preview(dist, database)
+    # The shared request helper also checks privacy headers on every response.
+    for path in ("/au/in", "/in/au.html", "/in//", "/au//", "/in/example", "/au/a/b"):
+        response = request("GET", path + "?id=private-marker&market=in")
+        assert response.status_code == 404
+        assert response.headers["content-type"].startswith("text/html")
+        assert response.text == "preview"
+
+
 def test_missing_market_page_uses_generic_shell(dist, database):
     (dist / "au.html").write_text("Sydney")
     request = start_preview(dist, database)
     assert request("GET", "/au").text == "Sydney"
-    assert request("GET", "/in/?id=in-01").text == "preview"
+    response = request("GET", "/in/?id=in-01")
+    assert response.status_code == 200
+    assert response.text == "preview"
 
 
 def test_private_receipt_and_trusted_confirmation(local_request, database):
