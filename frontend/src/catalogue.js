@@ -27,6 +27,22 @@ const sydney = new Intl.DateTimeFormat('en-AU', {
   hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23',
 })
 
+const eventDay = new Intl.DateTimeFormat('en-AU', {
+  timeZone:'Australia/Sydney', weekday:'short', day:'numeric', month:'short', year:'numeric',
+})
+
+// Validated catalogue times carry Sydney's whole-hour +10:00 or +11:00 offset.
+export function formatEventTime({starts,ends}) {
+  const day = value => eventDay.format(Date.parse(value)) + ' · '
+  const offset = value => ' UTC' + value.slice(19,22)
+  const seconds = starts.slice(17,19) !== '00' || ends.slice(17,19) !== '00'
+  const time = value => value.slice(11,seconds ? 19 : 16)
+  const changed = offset(starts) !== offset(ends)
+  const overnight = starts.slice(0,10) !== ends.slice(0,10)
+  return day(starts) + time(starts) + (changed ? offset(starts) : '') +
+    ' – ' + (overnight ? day(ends) : '') + time(ends) + offset(ends)
+}
+
 function localEventTime(value) {
   if (typeof value !== 'string' || !/^(?!0000)\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+1[01]:00$/.test(value)) return false
   const time = Date.parse(value)

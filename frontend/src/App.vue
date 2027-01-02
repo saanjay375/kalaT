@@ -1,7 +1,7 @@
 <script setup>
 import {onBeforeUnmount, onMounted, ref} from 'vue'
 import {readFilters, resolveArea, searchParams, matches, formatCost, filterAlternatives} from './discovery.js'
-import {areas as marketAreas, marketRoute} from './catalogue.js'
+import {areas as marketAreas, formatEventTime, marketRoute} from './catalogue.js'
 import ListingDetails from './ListingDetails.vue'
 import ReportCorrection from './ReportCorrection.vue'
 
@@ -102,9 +102,7 @@ function when(item) {
     if (item.open === item.close) return 'Open 24 hours'
     return item.open + ' – ' + item.close + (item.close < item.open ? ' next day' : '')
   }
-  const day = new Date(item.starts).toLocaleDateString('en-AU',
-    {weekday:'short',day:'numeric',month:'short',timeZone:'Australia/Sydney'})
-  return day + ' · ' + item.starts.slice(11,16) + ' – ' + item.ends.slice(11,16)
+  return formatEventTime(item)
 }
 async function copy() {
   try {
@@ -135,7 +133,7 @@ async function copy() {
   <section class="hero" :class="{sydney:au}">
     <strong>{{ city }} &nbsp; / &nbsp; {{ au?'Weekend guide':'Student guide' }}</strong>
     <h1>{{ au?'Your weekend, sorted.':'Find a study spot that fits.' }}</h1>
-    <p>{{ au?'6–7 February 2027 · Sydney time':'Monthly library seats · Delhi time' }}</p>
+    <p>{{ au?'Dates and times in Sydney':'Monthly library seats · Delhi time' }}</p>
   </section>
   <p class="notice">Guest preview · Fictional listings and prices</p>
   <form v-if="!current && rows.length" ref="filters" autocomplete="off" @submit.prevent="submit">

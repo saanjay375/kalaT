@@ -93,6 +93,8 @@ When the preview cleans a link, it remembers warnings about an unavailable page,
 
 On a loaded guide, press Tab and then Enter to skip the navigation and filters. Focus moves to the results heading or the selected listing without changing the link. The heading refers to any link warnings. A catalogue refresh restores focus there if the visitor has stayed on the heading.
 
+Sydney events are filtered by the date they start in Sydney. An overnight event shows both dates. The UTC offset applies to the whole range unless the clocks change, in which case both offsets appear. Events with nonzero seconds show seconds at both ends.
+
 ## When filters return no matches
 
 If removing one filter would reveal current listings, the empty results page offers that change with the matching count. Each link keeps the other applied filters. Removing the price limit can reveal unknown fees. The visitor chooses whether to change filters. When clearing the only filter would show the whole market, the existing show-all link handles that case.

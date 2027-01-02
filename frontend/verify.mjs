@@ -641,6 +641,36 @@ try {
     const auCatalogue = url+'/api/catalogue/au'
     const items = id => ({items:examples.filter(item=>item.id===id)})
     const headers = {'X-CityTau-Refresh-Ms':'3600000'}
+    // The browser runs in Los Angeles. Filter on the Sydney start date even
+    // when an event crosses midnight or the clock moves back during the event.
+    const sessions = [
+      {...items('au-01').items[0],starts:'2027-02-06T23:30:00+11:00',ends:'2027-02-07T00:30:00+11:00'},
+      {...items('au-02').items[0],starts:'2027-04-04T02:50:00+11:00',ends:'2027-04-04T02:05:00+10:00'},
+    ]
+    await page.route(auCatalogue,route=>route.fulfill({headers,json:{items:sessions}}),{times:5})
+    for (const [date,id,label] of [
+      ['2027-02-06','au-01',/^Sat,? 6 Feb 2027 · 23:30 – Sun,? 7 Feb 2027 · 00:30 UTC\+11$/],
+      ['2027-04-04','au-02',/^Sun,? 4 Apr 2027 · 02:50 UTC\+11 – 02:05 UTC\+10$/],
+    ]) {
+      const listURL = url+'/au?date='+date
+      const detailURL = listURL+'&id='+id
+      await page.goto(listURL)
+      await check(1)
+      await page.locator('.hero').getByText('Dates and times in Sydney',{exact:true}).waitFor()
+      await page.locator('article').getByText(label).waitFor()
+      await verifyShare(listURL)
+      const link = page.locator('article h3 a')
+      checkShareValue(await link.evaluate(a=>a.href),detailURL)
+      await link.click()
+      await page.getByText('Back to results').waitFor()
+      await check(1)
+      await page.locator('article').getByText(label).waitFor()
+      await verifyShare(detailURL)
+    }
+    await page.goto(url+'/au?date=2027-02-07')
+    await page.getByText('No matches in this sample').waitFor()
+    await check(0)
+    await verifyShare(url+'/au?date=2027-02-07')
     await page.route(auCatalogue, route=>route.abort(),{times:1})
     await page.goto(url+'/%61u?id=au-01&notes=ignored#private')
     await page.getByText(/Couldn’t load listings/).waitFor()
