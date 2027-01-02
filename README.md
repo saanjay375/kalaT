@@ -52,7 +52,7 @@ The preview compares Delhi libraries in INR per month and Sydney events in AUD p
 
 ## Offline analytics checks
 
-The browser suite observes both markets before consent, including filter, detail and return navigation. It checks loopback requests, cookies and browser storage for one second per view in isolated contexts with service workers blocked. This bounded check cannot rule out later activity.
+The browser suite runs Delhi and Sydney concurrently in separate browser contexts against the same disposable preview. Before consent it follows each market's filters, details and return links. It checks loopback requests, cookies and browser storage for one second per view with service workers blocked. The offline attribution journeys then run concurrently with independent consent decisions. These local checks cannot rule out later activity or establish production capacity.
 
 Separate test code models consent and attribution in memory. Each eligible document may count one view and one event per deliberate directions activation. The observer records only the event name, portal and market. It prevents outbound navigation, discards its buffer on withdrawal and never replays earlier activity. No analytics client, consent interface or event collector is installed in the preview. These checks do not verify live analytics configuration.
 

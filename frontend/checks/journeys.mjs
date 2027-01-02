@@ -4,11 +4,37 @@ import {createRecorder} from './attribution.mjs'
 // A test observer, never imported into the application. Keep the original market
 // path even when the preview normalises an invalid URL on first render.
 export async function verifyAttribution(browser, origin) {
-  for (const market of ['in','au']) {
+  assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
+  // Both journeys use the same disposable store, but each owns its browser
+  // context and recorder. Let both finish closing even if one check fails.
+  const results = await Promise.allSettled(['in','au'].map(async market=>{
     const page = await browser.newPage({serviceWorkers:'block'})
+    try {
+      await checkAttribution(page,market)
+    } finally {
+      await page.close()
+    }
+  }))
+  const errors = results.filter(result=>result.status==='rejected').map(result=>result.reason)
+  if (errors.length) throw new AggregateError(errors,'Offline market checks failed')
+
+  async function checkAttribution(page,market) {
     page.setDefaultTimeout(5000)
     const errors = []
     page.on('pageerror', error=>errors.push(error.message))
+    const protectedResponses = new Set()
+    page.on('response', response=>{
+      const request = response.request()
+      const kind = request.resourceType()==='document' ? 'page' :
+        request.url()===origin+'/api/reports' ? 'report' : null
+      if (!kind) return
+      const headers = response.headers()
+      if (headers['cache-control']!=='no-store' || headers['referrer-policy']!=='no-referrer' ||
+          headers['x-frame-options']!=='DENY' || headers['x-content-type-options']!=='nosniff') {
+        errors.push('Missing preview headers on '+kind)
+      }
+      protectedResponses.add(kind)
+    })
     await page.route(uri=>uri.origin!==origin, route=>{
       errors.push('Unexpected external request')
       return route.abort()
@@ -102,7 +128,9 @@ export async function verifyAttribution(browser, origin) {
     const list = '/'+market
     const detail = list+'?id='+market+'-01&notes=omitted#private'
     const directions = page.getByRole('link',{name:/^Directions to/})
-    try {
+    await exerciseActions()
+
+    async function exerciseActions() {
       await visit(detail)
       await page.getByRole('button',{name:'Copy link'}).click()
       assert.equal(await page.evaluate(()=>window.copyCount),1)
@@ -182,10 +210,9 @@ export async function verifyAttribution(browser, origin) {
       await page.route(origin+'/api/available',route=>route.fulfill({json:{ids:[]}}),{times:1})
       await visit(list)
       assert.deepEqual(recorder.events(),[])
+      assert.deepEqual(protectedResponses,new Set(['page','report']))
       assert.deepEqual(errors,[])
       console.log('Offline attribution passed',market)
-    } finally {
-      await page.close()
     }
   }
 }
