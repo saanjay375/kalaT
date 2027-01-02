@@ -26,7 +26,7 @@ export async function verifyReopen(page,url) {
         const headers = items.length ? {'X-CityTau-Refresh-Ms':'3600000'} : {}
         return route.fulfill({headers,json:{items}})
       }
-      if (target.pathname.startsWith('/assets/') || ['/in','/au'].includes(target.pathname)) {
+      if (target.pathname.startsWith('/assets/') || /^\/(in|au)(\/missing)?$/.test(target.pathname)) {
         return route.continue()
       }
     }
@@ -133,6 +133,45 @@ export async function verifyReopen(page,url) {
     await page.getByRole('link',{name:'Directions to '+item.area}).waitFor()
     await page.getByRole('button',{name:'Report correction'}).waitFor()
     await copy(true,copied)
+
+    // Automatic refresh keeps the warnings from the original link even after
+    // the address bar drops the invalid budget and unavailable detail.
+    const areaList = url+'/'+market+'?'+filters.split('&')[0]
+    const invalid = page.getByText(/Some filters/)
+    const missing = page.getByText(/This example isn/)
+    const sponsor = page.locator('.sponsor')
+    const unavailable = page.getByText(/Page unavailable/)
+    const response = await page.goto(areaList.replace('?', '/missing?')+'&max=-1&id=missing')
+    assert.equal(response.status(),404)
+    await page.getByText(item.name,{exact:true}).waitFor()
+    await unavailable.waitFor()
+    await invalid.waitFor()
+    await missing.waitFor()
+    assert.equal(await sponsor.count(),0)
+    await copy(false,areaList)
+
+    items = [remaining]
+    const refreshed = page.waitForResponse(endpoint)
+    await page.clock.fastForward(3600001)
+    assert.equal((await refreshed).status(),200)
+    const replacement = page.getByText(remaining.name,{exact:true})
+    await replacement.waitFor()
+    await checkAbsent(1)
+    await unavailable.waitFor()
+    await invalid.waitFor()
+    await missing.waitFor()
+    assert.equal(await sponsor.count(),0)
+    await copy(false,areaList)
+
+    // Following the cleaned link explicitly opens a new, valid results page.
+    await page.goto(areaList)
+    await replacement.waitFor()
+    await checkAbsent(1)
+    assert.equal(await invalid.count(),0)
+    assert.equal(await unavailable.count(),0)
+    assert.equal(await missing.count(),0)
+    assert.equal(await sponsor.count(),process.env.VITE_SHOW_SPONSOR==='0' ? 0 : 1)
+    assert.equal(page.url(),areaList)
   }
   assert.deepEqual(errors,[])
 }
