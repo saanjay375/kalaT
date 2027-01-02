@@ -58,12 +58,15 @@ async function verifySponsor(page, market) {
   const action = slot.getByRole('link',{name,exact:true})
   assert.equal(await action.getAttribute('aria-describedby'),'sponsor-disclosure')
   assert.equal(await page.locator('#sponsor-disclosure').count(),1)
+  const question = market === 'in' ? 'Preparing for the UPSC exam in Delhi?' :
+    'Preparing for a school entrance test in Sydney?'
   assert.equal((await slot.locator('#sponsor-disclosure').innerText()).replace(/\s+/g,' '),
-    'Sponsored by CogTeo CityTau and CogTeo share the same owner.')
+    'Sponsored by CogTeo '+question+' CityTau and CogTeo share the same owner.')
   assert.equal(await action.getAttribute('href'),'https://cogteo.com/'+market)
   assert.ok(await action.evaluate(el => {
     const rect = el.getBoundingClientRect()
-    return el.relList.contains('noreferrer') && (!el.target || el.target === '_self') &&
+    return el.relList.contains('noreferrer') && el.relList.contains('sponsored') &&
+      (!el.target || el.target === '_self') &&
       rect.width >= 44 && rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth
   }), 'Expected a same-tab, no-referrer sponsor link with a 44px target')
   assert.ok(await slot.evaluate(el => {

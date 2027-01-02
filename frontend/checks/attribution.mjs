@@ -5,7 +5,7 @@ export function createRecorder(origin) {
     url.hostname === '127.0.0.1' && Number(url.port) > 0
   let allowed = false
   let market = null
-  let activeDetail = false
+  let activeAction = null
   const buffer = []
 
   function record(event) {
@@ -17,13 +17,13 @@ export function createRecorder(origin) {
       allowed = value === true
       if (!allowed) {
         buffer.length = 0
-        activeDetail = false
+        activeAction = null
       }
     },
 
     // Caller checks rendered eligibility and supplies the original pathname.
     view(screen) {
-      activeDetail = false
+      activeAction = null
       if (!local || screen?.origin !== origin || screen.eligible !== true ||
           typeof screen.detail !== 'boolean') return
       const path = screen.path
@@ -36,11 +36,17 @@ export function createRecorder(origin) {
         market = region
         if (allowed) record('citytau_page_view')
       }
-      activeDetail = allowed && buffer.length > 0 && market === region && screen.detail
+      if (!allowed || !buffer.length || market !== region) return
+      if (screen.detail) activeAction = 'directions'
+      else if (screen.sponsor === true) activeAction = 'sponsor'
     },
 
     directions() {
-      if (allowed && activeDetail) record('citytau_directions_click')
+      if (allowed && activeAction === 'directions') record('citytau_directions_click')
+    },
+
+    sponsor() {
+      if (allowed && activeAction === 'sponsor') record('citytau_sponsor_click')
     },
 
     events() {
