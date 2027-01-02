@@ -194,10 +194,12 @@ def create_app(dist: Path, db: Path, clock: Callable[[], datetime] = utc_now) ->
     @app.get("/au/{path:path}")
     @app.get("/in/{path:path}")
     def index(request: Request):
-        page = market_pages.get(request.scope["path"])
+        path = request.scope["path"]
+        page = market_pages.get(path)
+        status = 200 if path == "/" or page is not None else 404
         if page is None or not page.is_file():
             page = dist / "index.html"
-        return FileResponse(page)
+        return FileResponse(page, status_code=status)
 
     app.mount("/assets", StaticFiles(directory=dist / "assets"))
     return app
