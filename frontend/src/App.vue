@@ -149,9 +149,10 @@ async function copy() {
   <div class="row">
     <a v-if="current" :href="listURL">Back to results</a>
     <h2 v-else>{{ au?'Weekend events':'Study libraries' }} <small>{{ filtered.length }}</small></h2>
-    <button aria-describedby="share-scope" @click="copy">Copy link</button>
+    <button aria-describedby="share-scope" @click="copy">{{ invalid ? 'Copy results link' : 'Copy link' }}</button>
   </div>
-  <p id="share-scope">Links show your selected listing and applied filters, including any budget.</p>
+  <p id="share-scope" v-if="current">Links show your selected listing and applied filters, including any budget.</p>
+  <p id="share-scope" v-else>Results links include your applied filters, including any budget. They contain no individual listing.</p>
   <p role="status">{{ share }}</p>
   <input v-if="copyFailed" aria-label="Preview link" readonly :value="shareURL" @focus="$event.target.select()">
   <p v-if="unknownPath">Page unavailable. Showing the {{ city }} guide.</p>

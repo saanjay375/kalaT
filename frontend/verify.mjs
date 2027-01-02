@@ -229,13 +229,18 @@ try {
         }
       }})
     })
-    const copy = page.getByRole('button',{name:'Copy link'})
-    async function verifyShare(expected) {
+    const copy = page.getByRole('button',{name:'Copy link',exact:true})
+    const copyResults = page.getByRole('button',{name:'Copy results link',exact:true})
+    async function verifyShare(expected,action=copy) {
       assert.equal(page.url(),expected)
-      assert.match(await copy.getAttribute('aria-describedby'),/share-scope/)
-      await page.getByText(/Links show your selected listing and applied filters/).waitFor()
+      assert.equal(await page.locator('button[aria-describedby="share-scope"]').count(),1)
+      assert.equal(await action.getAttribute('aria-describedby'),'share-scope')
+      const scope = await page.locator('#share-scope').innerText()
+      assert.match(scope,/applied filters, including any budget/i)
+      if (new URL(expected).searchParams.has('id')) assert.match(scope,/selected listing/i)
+      else assert.match(scope,/no individual listing/i)
       await page.evaluate(()=>{ window.savedLink = null })
-      await copy.click()
+      await action.click()
       assert.equal(await page.evaluate(()=>window.savedLink),expected)
     }
     async function verifyReportPrivacy(expected) {
@@ -330,7 +335,11 @@ try {
     await page.getByText(/Some filters/).waitFor()
     await page.getByText(/This example/).waitFor()
     await verifySponsor(page)
-    await verifyShare(url+'/in')
+    await verifyShare(url+'/in',copyResults)
+    await page.goto(url+'/in?area=Rajinder+Nagar&id=in-01')
+    await page.getByText(/This example/).waitFor()
+    await check(2)
+    await verifyShare(url+'/in?area=Rajinder+Nagar',copyResults)
     await page.goto(url+'/in?max=-1')
     await page.getByText(/Some filters/).waitFor()
     await verifySponsor(page)
@@ -495,6 +504,9 @@ try {
     await verifyReportPrivacy(url+'/au?id=au-01')
     await page.reload()
     await map.waitFor()
+    assert.equal(await receipt.count(),0)
+    await page.goto(url+'/au?max=15&id=au-01&notes=ignored#private')
+    await map.waitFor()
     await page.route(auCatalogue, route=>route.fulfill({headers,json:items('au-02')}))
     await page.route(url+'/api/reports', route=>route.fulfill({status:404}))
     await issue.selectOption('hours')
@@ -502,7 +514,17 @@ try {
     await page.getByText(/This example/).waitFor()
     await verifySponsor(page)
     await check(1)
-    assert.equal(page.url(),url+'/au')
+    await page.getByPlaceholder('Any price').fill('123')
+    const resultsURL = url+'/au?max=15'
+    await verifyShare(resultsURL,copyResults)
+    await page.evaluate(()=>{ window.denyCopy=true; window.savedLink=null; location.hash='private' })
+    await copyResults.press('Enter')
+    await page.getByText(/Copy the address/).waitFor()
+    assert.equal(await page.evaluate(()=>window.savedLink),null)
+    assert.equal(await manualLink.inputValue(),resultsURL)
+    await page.keyboard.press('Tab')
+    assert.ok(await manualLink.evaluate(el=>el===document.activeElement && el.readOnly &&
+      el.selectionStart===0 && el.selectionEnd===el.value.length))
     await page.goto(url+'/au?area=Blacktown&id=au-03')
     await page.getByText('No matches in this sample').waitFor()
     await verifySponsor(page)
@@ -625,6 +647,7 @@ try {
     await advance()
     await page.getByText(/This example/).waitFor()
     assert.equal(await receipt.count(),0)
+    await verifyShare(url+'/au',copyResults)
 
     for (const [market,area,other,type,value] of [
       ['in','Rajinder Nagar','Mukherjee Nagar','time','18:30'],
