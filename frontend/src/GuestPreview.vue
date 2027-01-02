@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onUnmounted, reactive, shallowRef, ref } from 'vue'
+import { onMounted, onUnmounted, reactive, shallowRef, ref, watch } from 'vue'
 import App from './App.vue'
 import { marketForPath, parseCatalogue } from './catalogue.js'
 import { catalogueCycle } from './expiry.js'
@@ -24,7 +24,7 @@ const {refresh, clear, wake} = catalogueCycle({
     if (!rows) document.title = shellTitle
   },
   fail() {
-    cancelFocus()
+    if (draft) draft.edit = null
     failed.value = true
   },
 })
@@ -39,7 +39,26 @@ function draftFor(listURL, applied) {
   return draft
 }
 
+const results = ref(null)
+const retry = ref(null)
+let focusAfterCheck = false
+function manualCheck() {
+  if (!failed.value && catalogue.value?.length !== 0) return
+  focusAfterCheck = true
+  refresh()
+}
+
+// A stale response can trigger another fetch. Wait for the final view.
+watch([catalogue, failed], () => {
+  if (!focusAfterCheck || (!catalogue.value && !failed.value)) return
+  focusAfterCheck = false
+  if (!document.hasFocus() || document.activeElement !== document.body) return
+  if (failed.value) retry.value?.focus()
+  else results.value?.focusOutcome()
+}, {flush:'post'})
+
 function cancelFocus() {
+  focusAfterCheck = false
   if (draft) draft.edit = null
 }
 
@@ -67,6 +86,7 @@ function correctionFor(id) {
 }
 
 function leave() {
+  cancelFocus()
   draft = null
   correction = null
   clear()
@@ -98,10 +118,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <App v-if="catalogue" :catalogue="catalogue" :correction-for="correctionFor" :draft-for="draftFor" />
+  <App v-if="catalogue" ref="results" :catalogue="catalogue" :correction-for="correctionFor"
+    :draft-for="draftFor" @recheck="manualCheck" />
   <section v-else-if="failed">
     <p role="alert">Couldn’t load listings. Check your connection and retry.</p>
-    <button class="primary" @click="refresh">Retry</button>
+    <button ref="retry" class="primary" @click="manualCheck">Retry</button>
   </section>
   <p v-else role="status">Checking listings…</p>
 </template>

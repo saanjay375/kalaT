@@ -5,6 +5,10 @@ import {areas as marketAreas, marketForPath} from './catalogue.js'
 import ListingDetails from './ListingDetails.vue'
 import ReportCorrection from './ReportCorrection.vue'
 
+defineEmits(['recheck'])
+const outcome = ref(null)
+const recheck = ref(null)
+defineExpose({focusOutcome: () => (recheck.value ?? outcome.value)?.focus()})
 const props = defineProps({
   catalogue: { type: Array, required: true },
   correctionFor: { type: Function, required: true },
@@ -148,7 +152,7 @@ async function copy() {
   </aside>
   <div class="row">
     <a v-if="current" :href="listURL">Back to results</a>
-    <h2 v-else>{{ au?'Weekend events':'Study libraries' }} <small>{{ filtered.length }}</small></h2>
+    <h2 v-else ref="outcome" tabindex="-1">{{ au?'Weekend events':'Study libraries' }} <small>{{ filtered.length }}</small></h2>
     <button aria-describedby="share-scope" @click="copy">{{ invalid ? 'Copy results link' : 'Copy link' }}</button>
   </div>
   <p id="share-scope" v-if="current">Links show your selected listing and applied filters, including any budget.</p>
@@ -162,7 +166,7 @@ async function copy() {
   <div class="grid" :class="{detail:current}">
     <article v-for="item in results" :key="item.id">
       <strong>{{ item.area }}</strong>
-      <h2 v-if="current">{{ item.name }}</h2>
+      <h2 v-if="current" :ref="el => outcome = el" tabindex="-1">{{ item.name }}</h2>
       <h3 v-else><a :href="link(applied,item.id)">{{ item.name }}</a></h3>
       <p>{{ when(item) }}</p>
       <p v-if="item.summary">{{ item.summary }}</p>
@@ -173,8 +177,9 @@ async function copy() {
     </article>
   </div>
   <section class="empty" v-if="!rows.length">
-    <h3>No current examples in {{ city }}</h3>
-    <p>Check back when the sample catalogue is updated.</p>
+    <h3 id="empty-market">No current examples in {{ city }}</h3>
+    <p>Check for new listings without losing your filters.</p>
+    <button ref="recheck" class="primary" aria-describedby="empty-market" @click="$emit('recheck')">Check again</button>
   </section>
   <section class="empty" v-else-if="!filtered.length">
     <h3>No matches in this sample</h3>
