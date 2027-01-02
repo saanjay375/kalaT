@@ -121,6 +121,10 @@ Delhi asks about UPSC preparation and Sydney asks about school entrance tests. T
 
 One labelled CogTeo placement appears below the filters on valid result pages with matches. It discloses common ownership. It is separate from listing selection, order and counts. The link uses the market path without visitor filters, referral parameters or a referring URL. Choosing the link leaves the preview. No sponsor resources are fetched to render the placement.
 
+To disable the preview’s copy buttons, notices and manual copy field, set `VITE_SHOW_COPY=0` for both the build and browser verification. This switch is independent of sponsorship. Navigation still uses the applied filters and selected listing ID. Visitors can still copy the address from their browser, including any applied budget.
+
+The disabled build runs the metadata, collection, attribution and keyboard checks plus dedicated navigation checks at 375 and 1280 pixels. Unset the flag, rebuild and restart the preview to restore copying. Run the full guest and link reopening suites with the flag unset.
+
 To compare builds, set `VITE_SHOW_SPONSOR=0` in the shell before both `npm run build` and the browser verification command. Unset it and rebuild to restore the placement. Restart the preview after each build. The local checks verify the link destination and disclosure without validating the external service.
 
 ## Rehearse a market pause

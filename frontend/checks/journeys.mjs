@@ -132,8 +132,13 @@ export async function verifyAttribution(browser, origin) {
 
     async function exerciseActions() {
       await visit(detail)
-      await page.getByRole('button',{name:'Copy link'}).click()
-      assert.equal(await page.evaluate(()=>window.copyCount),1)
+      if (process.env.VITE_SHOW_COPY === '0') {
+        assert.equal(await page.getByRole('button',{name:/^Copy (results )?link$/}).count(),0)
+        assert.equal(await page.evaluate(()=>window.copyCount),0)
+      } else {
+        await page.getByRole('button',{name:'Copy link'}).click()
+        assert.equal(await page.evaluate(()=>window.copyCount),1)
+      }
       await page.getByLabel('What needs correcting?').selectOption('hours')
       await page.getByRole('button',{name:'Report correction'}).click()
       await page.getByText(/Report received/).waitFor()
