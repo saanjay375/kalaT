@@ -45,12 +45,35 @@ function openAt(open, close, time) {
     : time >= open || time < close;
 }
 
+// Only compare amounts in the billing unit shown by the market's budget filter.
+export function validBilling(item) {
+  if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+  const { market, currency, unit, priceMinor } = item;
+  const supported =
+    (market === "in" && currency === "INR" && unit === "month") ||
+    (market === "au" && currency === "AUD" && unit === "person");
+  return supported && (priceMinor === null || (Number.isSafeInteger(priceMinor) && priceMinor >= 0));
+}
+
+export function formatCost(item) {
+  if (!validBilling(item)) throw new TypeError("Unsupported billing");
+  const { priceMinor, unit, market } = item;
+  if (priceMinor === null) return "Price unknown";
+  if (priceMinor === 0) return "Free";
+  // Split before dividing so floating-point rounding cannot change the final cent.
+  const remainder = priceMinor % 100;
+  const whole = (priceMinor - remainder) / 100;
+  const digits = whole.toLocaleString(market === "in" ? "en-IN" : "en-AU");
+  const fraction = remainder ? "." + String(remainder).padStart(2, "0") : "";
+  return (market === "in" ? "₹" : "A$") + digits + fraction + " / " + unit;
+}
+
 export function matches(item, { area = "", max = "", time = "", date = "" }) {
-  if (area && area !== item.area) return false;
+  if (!validBilling(item) || (area && area !== item.area)) return false;
   if (max !== "") {
     const limit = priceLimit(max);
     const price = item.priceMinor;
-    if (limit === null || !Number.isSafeInteger(price) || price < 0 || price > limit) {
+    if (limit === null || price === null || price > limit) {
       return false;
     }
   }

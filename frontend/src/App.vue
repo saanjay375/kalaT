@@ -1,6 +1,6 @@
 <script setup>
 import {reactive, ref} from 'vue'
-import {readFilters, searchParams, matches} from './discovery.js'
+import {readFilters, searchParams, matches, formatCost} from './discovery.js'
 import {examples} from './examples.js'
 import ListingDetails from './ListingDetails.vue'
 import ReportCorrection from './ReportCorrection.vue'
@@ -48,12 +48,6 @@ function submit() {
     return
   }
   location.assign(link(form))
-}
-function cost(value) {
-  if (value === null) return 'Price unknown'
-  if (!value) return 'Free'
-  return (au ? 'A$' : '₹') + (value / 100).toLocaleString(au?'en-AU':'en-IN',
-      {minimumFractionDigits: value % 100 ? 2 : 0}) + (au?' / person':' / month')
 }
 function when(item) {
   if (!au) {
@@ -141,7 +135,7 @@ async function copy() {
       <p>{{ when(item) }}</p>
       <p v-if="current">{{ item.summary }}</p>
       <div class="features"><span v-for="feature in item.features" :key="feature">{{ feature }}</span></div>
-      <b>{{ cost(item.priceMinor) }}</b>
+      <b>{{ formatCost(item) }}</b>
       <ListingDetails v-if="current" :item="item" />
       <ReportCorrection v-if="current" :listing-id="item.id" @unavailable="emit('refresh')" />
     </article>

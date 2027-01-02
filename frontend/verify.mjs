@@ -205,6 +205,7 @@ try {
     await page.getByPlaceholder('Any price').fill('1100')
     await page.locator('form button').click()
     await check(1)
+    assert.deepEqual(await page.locator('article b').allTextContents(),['₹1,100 / month'])
     await verifySponsor(page,'in')
     const list = page.url()
     await verifyShare(list)
@@ -264,6 +265,8 @@ try {
     await page.getByText('Price unknown').waitFor()
     await page.locator('nav a[href="/au"]').click()
     await check(6)
+    assert.deepEqual(await page.locator('article b').allTextContents(),
+      ['Free','A$12.50 / person','Free','A$5 / person','Price unknown','Free'])
     if(process.env.PREVIEWS) await page.screenshot({path:process.env.PREVIEWS+'/sydney-'+width+'.png'})
     const day = page.locator('input[type=date]')
     assert.equal(await day.evaluate(el=>{

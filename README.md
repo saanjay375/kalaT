@@ -38,6 +38,10 @@ The queue counts open receipts and distinct affected listings separately. It inc
 
 Flags can overlap. A suppressed listing has a confirmed dispute, but other reports about it remain open. Paused, missing and expired listings also stay in the backlog. A clock flag calls for checking timestamps. Age is elapsed seconds since the first report, with no business-day deadline implied. Use `show` to review a closed case and its available history.
 
+## Comparing prices
+
+The preview compares Delhi libraries in INR per month and Sydney events in AUD per person. Each fixture must declare its currency and unit, even for free or unknown prices. Use integer paise or cents, zero for free and null for unknown. A budget excludes unknown prices. The build rejects unsupported billing, and the guest filter also excludes it. The catalogue can screen daily, shift and group offers separately. Leave them out of this preview until visitors can select matching budget units.
+
 ## Offline analytics checks
 
 The browser suite observes both markets before consent, including filter, detail and return navigation. It checks loopback requests, cookies and browser storage for one second per view in isolated contexts with service workers blocked. This bounded check cannot rule out later activity.

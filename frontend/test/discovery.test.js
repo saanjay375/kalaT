@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matches, readFilters, searchParams } from "../src/discovery.js";
+import { formatCost, matches, readFilters, searchParams, validBilling } from "../src/discovery.js";
 
 const library = {
   market: "in",
+  currency: "INR",
+  unit: "month",
   area: "Old Rajinder Nagar",
   priceMinor: 120000,
   open: "08:00",
@@ -11,6 +13,8 @@ const library = {
 };
 const event = {
   market: "au",
+  currency: "AUD",
+  unit: "person",
   area: "Parramatta",
   priceMinor: 0,
   starts: "2028-02-29T00:15:00+11:00",
@@ -98,5 +102,53 @@ test("Sydney event filters use the local start day in summer and winter", () => 
   for (const date of ["2027-02-29", "2028-04-31", "2028-13-01", "2028-2-9", "0000-01-01"]) {
     assert.deepEqual(readFilters("au", new URLSearchParams({ date })), empty);
     assert.ok(!matches(event, { date }));
+  }
+});
+
+test("unsupported billing cannot match or display even without a budget", () => {
+  for (const sample of [library, event]) {
+    const other = sample === library ? event : library;
+    const changes = [
+      { market: "other" }, { currency: undefined }, { unit: undefined },
+      { currency: other.currency }, { unit: other.unit },
+      { unit: sample === library ? "day" : "group", priceMinor: null },
+      { unit: sample === library ? "shift" : "group", priceMinor: 0 },
+      ...[undefined, -1, 0.5, "0", false, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]
+        .map((priceMinor) => ({ priceMinor })),
+    ];
+    for (const change of changes) {
+      const item = { ...sample, ...change };
+      assert.equal(validBilling(item), false);
+      assert.equal(matches(item, empty), false);
+      assert.equal(matches(item, { max: "1500" }), false);
+      assert.throws(() => formatCost(item));
+    }
+  }
+});
+
+test("billing labels preserve the currency, unit and exact minor amount", () => {
+  for (const sample of [library, event]) {
+    assert.equal(formatCost({ ...sample, priceMinor: null }), "Price unknown");
+    assert.equal(formatCost({ ...sample, priceMinor: 0 }), "Free");
+    assert.equal(validBilling({ ...sample, priceMinor: null }), true);
+    assert.equal(validBilling({ ...sample, priceMinor: 0 }), true);
+  }
+  assert.equal(formatCost(library), "₹1,200 / month");
+  assert.equal(formatCost({ ...library, priceMinor: 1 }), "₹0.01 / month");
+  assert.equal(formatCost({ ...event, priceMinor: 123450 }), "A$1,234.50 / person");
+});
+
+test("safe integer boundary preserves adjacent paise and cents in labels and filters", () => {
+  for (const [sample, prefix, unit] of [
+    [library, "₹9,00,71,99,25,47,409", "month"],
+    [event, "A$90,071,992,547,409", "person"],
+  ]) {
+    const highest = { ...sample, priceMinor: Number.MAX_SAFE_INTEGER };
+    const lower = { ...sample, priceMinor: Number.MAX_SAFE_INTEGER - 1 };
+    assert.equal(formatCost(highest), prefix + ".91 / " + unit);
+    assert.equal(formatCost(lower), prefix + ".90 / " + unit);
+    assert.equal(matches(highest, { max: "90071992547409.91" }), true);
+    assert.equal(matches(highest, { max: "90071992547409.90" }), false);
+    assert.equal(matches(lower, { max: "90071992547409.90" }), true);
   }
 });
