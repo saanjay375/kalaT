@@ -704,6 +704,40 @@ try {
       await check(2)
       assert.equal(await amount.evaluate(el=>document.activeElement===el),false)
       assert.equal(await amount.inputValue(),'123.45')
+
+      // Expiring the whole catalogue hides the form but keeps its draft.
+      await page.route(endpoint,route=>route.fulfill({json:{items:[]}}),{times:1})
+      await page.clock.fastForward(3600001)
+      const recheck = page.getByRole('button',{name:'Check again',exact:true})
+      await recheck.waitFor()
+      await check(0)
+      assert.equal(await amount.count(),0)
+      await verifyShare(appliedURL)
+
+      let resumeRecheck
+      const pendingRecheck = new Promise(resolve=>{ resumeRecheck=resolve })
+      await page.route(endpoint,async route=>{
+        await pendingRecheck
+        await route.fulfill({headers,json:{items:rows}})
+      },{times:1})
+      try {
+        await recheck.press('Enter')
+        await page.getByText(/Checking listings/).waitFor()
+        assert.equal(await recheck.count(),0)
+        assert.equal(await page.locator('article').count(),0)
+        // Interaction during the wait cancels the requested heading focus.
+        await page.keyboard.press('Escape')
+      } finally {
+        resumeRecheck()
+      }
+      await check(2)
+      assert.equal(await page.evaluate(()=>document.activeElement===document.body),true)
+      assert.equal(await locality.inputValue(),other)
+      assert.equal(await when.inputValue(),value)
+      assert.equal(await amount.inputValue(),'123.45')
+      assert.deepEqual(await page.locator('article > strong').allTextContents(),[area,area])
+      await verifyShare(appliedURL)
+
       await amount.fill('-1')
       await page.getByRole('button',{name:'Apply filters'}).click()
       await page.locator('#amount-error').waitFor()

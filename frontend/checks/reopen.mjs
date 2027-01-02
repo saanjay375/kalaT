@@ -12,12 +12,16 @@ export async function verifyReopen(page,url) {
       writeText:async value=>{ window.copiedURL=value },
     }})
   })
-  let endpoint, items
-  await page.route('**/*',route=>{
+  await page.clock.install()
+  let endpoint, items, hold
+  let requests = 0
+  await page.route('**/*',async route=>{
     const request = route.request()
     const target = new URL(request.url())
     if (target.origin===url && request.method()==='GET') {
       if (request.url()===endpoint) {
+        requests++
+        if (hold) await hold.promise
         if (!items) return route.fulfill({status:503,json:{}})
         const headers = items.length ? {'X-CityTau-Refresh-Ms':'3600000'} : {}
         return route.fulfill({headers,json:{items}})
@@ -53,6 +57,9 @@ export async function verifyReopen(page,url) {
     const detail = list+'&id='+id
     const item = examples.find(row=>row.id===id)
     const remaining = examples.find(row=>row.id===other)
+    const again = page.getByRole('button',{name:'Check again',exact:true})
+    const retry = page.getByRole('button',{name:'Retry',exact:true})
+    const initial = requests
     const actions = page.locator('.listing-details, a[href^="tel:"], a[aria-describedby="route-scope"], article form')
     async function checkAbsent(count) {
       assert.equal(await page.locator('article').count(),count)
@@ -67,6 +74,7 @@ export async function verifyReopen(page,url) {
     items = [item,remaining]
     await page.goto(detail+'&notes=ignored#private')
     await page.getByText(item.name,{exact:true}).waitFor()
+    assert.equal(await again.count(),0)
     const copied = await copy(true,detail)
     for (const available of [[remaining],[]]) {
       items = available
@@ -77,16 +85,51 @@ export async function verifyReopen(page,url) {
       else await page.getByText(/No current examples/).waitFor()
       await copy(false,list)
     }
+    // Empty catalogues stay idle until the visitor asks for an update.
+    await page.clock.fastForward(3600001)
+    assert.equal(requests,initial+3)
+    hold = Promise.withResolvers()
+    try {
+      await again.press('Enter')
+      await page.getByText(/Checking listings/).waitFor()
+      await checkAbsent(0)
+      assert.equal(await page.locator('#share-scope, .sponsor').count(),0)
+      assert.equal(await again.count(),0)
+    } finally {
+      hold.resolve()
+      hold = null
+    }
+    await again.waitFor()
+    assert.ok(await again.evaluate(el=>el===document.activeElement))
+    assert.equal(requests,initial+4)
+    assert.equal(page.url(),list)
+    items = null
+    await page.keyboard.press('Enter')
+    await retry.waitFor()
+    assert.ok(await retry.evaluate(el=>el===document.activeElement))
+    assert.equal(requests,initial+5)
+    items = [remaining]
+    await page.keyboard.press('Enter')
+    const heading = page.locator('.row h2')
+    await heading.waitFor()
+    assert.ok(await heading.evaluate(el=>el===document.activeElement))
+    assert.equal(requests,initial+6)
+    assert.equal(page.url(),list)
+    assert.equal(await again.count(),0)
+    await checkAbsent(1)
+    assert.equal(await page.locator('article h3 a').evaluate(a=>a.href),list+'&id='+other)
+
     items = null
     await page.goto(copied)
-    const retry = page.getByRole('button',{name:'Retry'})
     await retry.waitFor()
     assert.equal(page.url(),copied)
     await checkAbsent(0)
     assert.equal(await page.locator('#share-scope').count(),0)
     items = [item]
     await retry.click()
-    await page.getByRole('heading',{name:item.name,exact:true}).waitFor()
+    const restored = page.getByRole('heading',{name:item.name,exact:true})
+    await restored.waitFor()
+    assert.ok(await restored.evaluate(el=>el===document.activeElement))
     await page.getByRole('link',{name:'Directions to '+item.area}).waitFor()
     await page.getByRole('button',{name:'Report correction'}).waitFor()
     await copy(true,copied)
