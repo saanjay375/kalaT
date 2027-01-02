@@ -38,6 +38,12 @@ The queue counts open receipts and distinct affected listings separately. It inc
 
 Flags can overlap. A suppressed listing has a confirmed dispute, but other reports about it remain open. Paused, missing and expired listings also stay in the backlog. A clock flag calls for checking timestamps. Age is elapsed seconds since the first report, with no business-day deadline implied. Use `show` to review a closed case and its available history.
 
+## Expiry on open pages
+
+For nonempty results the catalogue sends the remaining time to the first visible deadline in `X-CityTau-Refresh-Ms`. The browser deducts request time, clears the current results at expiry and checks availability again. Browser suspension can delay timers. Returning to the page triggers a deadline check. Empty catalogues do not poll. A newly confirmed dispute takes effect at the next availability check.
+
+An automatic refresh keeps the correction form, pending submission and any receipt in memory for the same surviving detail. Leaving the page or losing that detail clears the form state. A stale response is withheld and retried once before showing Retry.
+
 ## Regional preview pages
 
 The build supplies a Delhi page at `/in` and a Sydney page at `/au`. Their initial titles and descriptions identify the section even before JavaScript runs. The root and unknown nested routes use the generic preview page. The preview keeps indexing disabled on every page. Rebuild before testing regional metadata, as older builds fall back to the generic page.

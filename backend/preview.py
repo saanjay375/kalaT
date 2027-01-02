@@ -5,19 +5,19 @@ import os
 import re
 import sqlite3
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, field_validator
 
-from corrections import CorrectionStore, _cutoff
+from corrections import CorrectionStore, _cutoff, _utc
 
 
 def _display_text(value: str) -> str:
@@ -158,19 +158,18 @@ def create_app(dist: Path, db: Path, clock: Callable[[], datetime] = utc_now) ->
         return {"ids": store.visible_ids(now=clock())}
 
     @app.get("/api/catalogue/{market}")
-    def catalogue(market: str):
+    def catalogue(market: str, response: Response):
         if market not in ("in", "au"):
             raise HTTPException(404, "Unknown market")
         if fixtures is None:
             raise HTTPException(503, "Catalogue unavailable")
-        visible = set(store.visible_ids(now=clock()))
-        return {
-            "items": [
-                item.model_dump()
-                for item in fixtures
-                if item.market == market and item.id in visible
-            ]
-        }
+        now = _utc(clock())
+        visible = store.visible_cutoffs(now=now)
+        rows = [item for item in fixtures if item.market == market and item.id in visible]
+        if rows:
+            remaining = min(visible[item.id] for item in rows) - now
+            response.headers["X-CityTau-Refresh-Ms"] = str(remaining // timedelta(milliseconds=1))
+        return {"items": [item.model_dump() for item in rows]}
 
     @app.post("/api/reports")
     def submit(report: Report):

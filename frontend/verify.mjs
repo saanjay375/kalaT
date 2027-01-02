@@ -369,6 +369,7 @@ try {
     await check(6)
     const auCatalogue = url+'/api/catalogue/au'
     const items = id => ({items:examples.filter(item=>item.id===id)})
+    const headers = {'X-CityTau-Refresh-Ms':'3600000'}
     await page.route(auCatalogue, route=>route.abort(),{times:1})
     await page.goto(url+'/au?id=au-01&notes=ignored#private')
     await page.getByText(/Couldn’t load listings/).waitFor()
@@ -412,7 +413,7 @@ try {
     await verifyReportPrivacy(url+'/au?id=au-01')
     await page.reload()
     await map.waitFor()
-    await page.route(auCatalogue, route=>route.fulfill({json:items('au-02')}))
+    await page.route(auCatalogue, route=>route.fulfill({headers,json:items('au-02')}))
     await page.route(url+'/api/reports', route=>route.fulfill({status:404}))
     await issue.selectOption('hours')
     await send.click()
@@ -440,17 +441,84 @@ try {
     await verifySponsor(page)
     await check(0)
     assert.equal(await page.getByText('Show all Sydney examples').count(),0)
-    await page.route(auCatalogue, route=>route.fulfill({json:items('in-01')}),{times:1})
+    await page.route(auCatalogue, route=>route.fulfill({headers,json:items('in-01')}),{times:1})
     await page.goto(url+'/au')
     await page.getByRole('button',{name:'Retry'}).waitFor()
     await check(0)
-    await page.route(url+'/api/catalogue/in', route=>route.fulfill({json:items('in-01')}))
+    await page.route(url+'/api/catalogue/in', route=>route.fulfill({headers,json:items('in-01')}))
     await page.goto(url+'/au')
     await page.getByText('No current examples in Sydney').waitFor()
     await verifySponsor(page)
     await page.locator('nav a[href="/in"]').click()
     await check(1)
     await verifySponsor(page,'in')
+
+    // Leave an event open across its deadline. Hold the next response to
+    // check that the old detail and directions disappear before it arrives.
+    await page.clock.install()
+    let refreshes = 0
+    let resume
+    const nextCatalogue = new Promise(resolve=>{ resume=resolve })
+    await page.route(auCatalogue, async route=>{
+      if (++refreshes===1) return route.fulfill({headers,json:items('au-01')})
+      await nextCatalogue
+      await route.fulfill({json:{items:[]}})
+    })
+    await page.goto(url+'/au?id=au-01')
+    await map.waitFor()
+    try {
+      await page.clock.fastForward(3600001)
+      await page.getByText(/Checking listings/).waitFor()
+      assert.equal(await page.locator('article').count(),0)
+      assert.equal(await map.count(),0)
+      assert.equal(await page.title(),'Weekend events · Sydney | CityTau')
+    } finally {
+      resume()
+    }
+    await page.getByText('No current examples in Sydney').waitFor()
+    await page.clock.fastForward(3600001)
+    assert.equal(refreshes,2)
+
+    // Expiry elsewhere in the market must not lose a pending report or
+    // the acknowledgement for a detail that remains available.
+    let reports = 0
+    let releaseReport
+    const holdReport = new Promise(resolve=>{ releaseReport=resolve })
+    await page.route(url+'/api/reports', async route=>{
+      reports++
+      await holdReport
+      await route.fulfill({json:{reference:'a'.repeat(32)}})
+    })
+    let expired = 0
+    await page.route(auCatalogue, route=>route.fulfill({
+      headers:{'X-CityTau-Refresh-Ms':'5000'},
+      json:{items:examples.filter(row=>row.market==='au').slice(expired++)},
+    }))
+    await page.goto(url+'/au?id=au-03')
+    await issue.selectOption('price')
+    const postedReport = page.waitForRequest(url+'/api/reports')
+    await send.click()
+    await postedReport
+    const advance = async () => {
+      const response = page.waitForResponse(auCatalogue)
+      await page.clock.fastForward(5001)
+      await response
+      await page.locator('article').first().waitFor()
+    }
+    try {
+      await advance()
+      assert.equal(await issue.isDisabled(),true)
+    } finally {
+      releaseReport()
+    }
+    await receipt.waitFor()
+    const savedReceipt = await receipt.innerText()
+    await advance()
+    assert.equal(await receipt.innerText(),savedReceipt)
+    assert.equal(reports,1)
+    await advance()
+    await page.getByText(/This example/).waitFor()
+    assert.equal(await receipt.count(),0)
     assert.deepEqual(errors,[])
     await page.close()
     console.log('Guest journey passed at',width)

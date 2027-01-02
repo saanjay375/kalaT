@@ -18,6 +18,7 @@ LISTINGS = {"au-01": {"expires": (NOW + timedelta(hours=1)).isoformat()}}
 ORIGIN = "http://127.0.0.1:8000"
 HEADERS = {"origin": ORIGIN}
 REPORT = {"listing_id": "au-01", "category": "price"}
+REFRESH = "X-CityTau-Refresh-Ms"
 
 
 @pytest.fixture
@@ -45,9 +46,9 @@ def local_request(dist, database):
     return start_preview(dist, database)
 
 
-def start_preview(dist, database):
+def start_preview(dist, database, *, clock=None):
     instant = NOW
-    app = create_app(dist, database, lambda: instant)
+    app = create_app(dist, database, clock if clock is not None else lambda: instant)
 
     async def fetch(method, path, client="127.0.0.1", **kwargs):
         transport = httpx.ASGITransport(app=app, client=(client, 1234))
@@ -326,11 +327,50 @@ def test_catalogue_filters_before_delivery(dist, database, catalogue):
     assert request("GET", "/api/catalogue/in").json() == {"items": [items[0], LIBRARY]}
 
 
+def test_refresh_tracks_only_returned_rows(dist, database, catalogue):
+    items, metadata = catalogue
+    expiry = NOW + timedelta(hours=2, microseconds=1999)
+    metadata["in-01"]["expires"] = expiry.isoformat()
+    (dist / "listings.json").write_text(json.dumps(metadata))
+    request = start_preview(dist, database)
+    path = "/api/catalogue/in"
+    result = request("GET", path)
+    assert result.json() == {"items": [items[0], LIBRARY]}
+    assert result.headers[REFRESH] == "7200001"
+    assert request("GET", "/api/catalogue/au").headers[REFRESH] == "3600000"
+    assert REFRESH not in request("GET", "/api/available").headers
+    assert REFRESH not in request("GET", "/api/catalogue/unknown").headers
+
+    store = CorrectionStore(database, metadata)
+    receipt = store.report("in-01", "price", now=NOW)
+    assert request("GET", path).headers[REFRESH] == "7200001"
+    store.confirm_dispute(receipt)
+    result = request("GET", path)
+    assert result.json() == {"items": [items[0]]}
+    assert result.headers[REFRESH] == "86400000"
+
+
+def test_refresh_at_event_end(dist, database, catalogue):
+    path = "/api/catalogue/au"
+    end = datetime.fromisoformat(EVENT["ends"])
+    clock = Mock(side_effect=[end - timedelta(microseconds=999), end])
+    request = start_preview(dist, database, clock=clock)
+    last = request("GET", path)
+    clock.assert_called_once_with()
+    assert last.headers[REFRESH] == "0"
+    assert last.json() == {"items": [EVENT]}
+    empty = request("GET", path)
+    assert REFRESH not in empty.headers
+    assert empty.json() == {"items": []}
+
+
 @pytest.mark.parametrize("paused", ["in", "au"])
 def test_catalogue_market_pause(dist, database, catalogue, paused, monkeypatch):
     monkeypatch.setenv("CITYTAU_DISABLED_MARKET", paused)
     request = start_preview(dist, database)
-    assert request("GET", "/api/catalogue/" + paused).json() == {"items": []}
+    empty = request("GET", "/api/catalogue/" + paused)
+    assert empty.json() == {"items": []}
+    assert REFRESH not in empty.headers
     active = "au" if paused == "in" else "in"
     expected = [item for item in catalogue[0] if item["market"] == active]
     assert request("GET", "/api/catalogue/" + active).json() == {"items": expected}
@@ -379,6 +419,7 @@ def test_bad_catalogue_fails_closed(dist, database, catalogue, change):
     for market in ("in", "au"):
         response = request("GET", "/api/catalogue/" + market)
         assert response.status_code == 503
+        assert REFRESH not in response.headers
         assert response.json() == {"detail": "Catalogue unavailable"}
 
 

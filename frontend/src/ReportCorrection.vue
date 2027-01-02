@@ -1,14 +1,16 @@
 <script setup>
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, toRefs, watch } from 'vue'
 
-const props = defineProps({ listingId: { type: String, required: true } })
-const emit = defineEmits(['unavailable'])
-const category = ref('')
-const sending = ref(false)
-const failed = ref(false)
-const receipt = ref('')
+const props = defineProps({ state: { type: Object, required: true } })
+const { category, sending, failed, receipt } = toRefs(props.state)
 const confirmation = ref(null)
 const submitButton = ref(null)
+
+watch(receipt, async value => {
+  if (!value || document.activeElement !== submitButton.value) return
+  await nextTick()
+  confirmation.value?.focus()
+})
 
 async function submit() {
   if (!category.value || sending.value || receipt.value) return
@@ -19,20 +21,17 @@ async function submit() {
     const response = await fetch('/api/reports', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ listing_id: props.listingId, category: category.value }),
+      body: JSON.stringify({ listing_id: props.state.id, category: category.value }),
       signal: AbortSignal.timeout(10000),
     })
     if (response.status === 404) {
-      emit('unavailable')
+      props.state.unavailable()
       return
     }
     if (!response.ok) throw new Error()
     const { reference } = await response.json()
     if (typeof reference !== 'string' || !/^[a-f0-9]{32}$/.test(reference)) throw new Error()
-    const follow = document.activeElement === submitButton.value
     receipt.value = reference
-    await nextTick()
-    if (follow) confirmation.value?.focus()
   } catch {
     failed.value = true
   } finally {

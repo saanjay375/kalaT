@@ -5,8 +5,10 @@ import {areas as marketAreas, marketForPath} from './catalogue.js'
 import ListingDetails from './ListingDetails.vue'
 import ReportCorrection from './ReportCorrection.vue'
 
-const props = defineProps({ catalogue: { type: Array, required: true } })
-const emit = defineEmits(['refresh'])
+const props = defineProps({
+  catalogue: { type: Array, required: true },
+  correctionFor: { type: Function, required: true },
+})
 
 const path = location.pathname.replace(/\/$/, '')
 const unknownPath = !['','/in','/au'].includes(path)
@@ -21,6 +23,7 @@ const rows = props.catalogue
 const form = reactive({...applied})
 const filtered = rows.filter(item => matches(item, applied))
 const current = filtered.find(item => item.id === params.get('id'))
+const correction = props.correctionFor(current?.id)
 const invalid = params.has('id') && !current
 const link = (filters, id) => {
   const query = searchParams(market, filters)
@@ -138,7 +141,7 @@ async function copy() {
       <div class="features"><span v-for="feature in item.features" :key="feature">{{ feature }}</span></div>
       <b>{{ formatCost(item) }}</b>
       <ListingDetails v-if="current" :item="item" :catalogue="rows" />
-      <ReportCorrection v-if="current" :listing-id="item.id" @unavailable="emit('refresh')" />
+      <ReportCorrection v-if="current" :state="correction" />
     </article>
   </div>
   <section class="empty" v-if="!rows.length">
