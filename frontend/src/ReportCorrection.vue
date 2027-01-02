@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 
 const props = defineProps({ listingId: { type: String, required: true } })
 const emit = defineEmits(['unavailable'])
@@ -7,9 +7,12 @@ const category = ref('')
 const sending = ref(false)
 const failed = ref(false)
 const receipt = ref('')
+const confirmation = ref(null)
+const submitButton = ref(null)
 
 async function submit() {
   if (!category.value || sending.value || receipt.value) return
+  submitButton.value.focus()
   sending.value = true
   failed.value = false
   try {
@@ -26,7 +29,10 @@ async function submit() {
     if (!response.ok) throw new Error()
     const { reference } = await response.json()
     if (typeof reference !== 'string' || !/^[a-f0-9]{32}$/.test(reference)) throw new Error()
+    const follow = document.activeElement === submitButton.value
     receipt.value = reference
+    await nextTick()
+    if (follow) confirmation.value?.focus()
   } catch {
     failed.value = true
   } finally {
@@ -49,11 +55,11 @@ async function submit() {
           <option value="other">Other</option>
         </select>
       </label>
-      <button class="primary" :disabled="sending">{{ sending ? 'Sending…' : 'Report correction' }}</button>
+      <button ref="submitButton" class="primary" :aria-disabled="sending">{{ sending ? 'Sending…' : 'Report correction' }}</button>
     </form>
     <p v-if="failed" role="alert">Couldn’t send report. Check your connection and try again.</p>
     <div role="status">
-      <p v-if="receipt">Report received. Reference {{ receipt }}</p>
+      <p v-if="receipt" ref="confirmation" tabindex="-1">Report received. Reference {{ receipt }}</p>
     </div>
     <small>Preview reports stay on this computer.</small>
   </section>
@@ -70,5 +76,6 @@ section {
 form { display: flex; }
 label { min-width: min(180px, 100%); }
 small { display: block; font-size: 14px; margin: 8px 0 0; }
-button:disabled { cursor: wait; }
+p:focus { outline: 2px solid #1955ca; outline-offset: 3px; }
+button[aria-disabled="true"] { cursor: wait; }
 </style>
