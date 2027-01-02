@@ -15,6 +15,36 @@ async function localOnly(page, errors) {
   })
 }
 
+async function verifyMarketPages(browser) {
+  const page = await browser.newPage({javaScriptEnabled:false})
+  const errors = []
+  try {
+    await localOnly(page, errors)
+    for (const [path,title,city] of [
+      ['/in','Study libraries · Delhi | CityTau','Delhi'],
+      ['/au','Weekend events · Sydney | CityTau','Sydney'],
+      ['/','CityTau | Guest preview'],
+      ['/au/missing','CityTau | Guest preview'],
+    ]) {
+      await page.goto(url+path+'?id=private-marker&max=12345')
+      assert.equal(await page.title(),title)
+      assert.equal(await page.locator('meta[name=robots]').getAttribute('content'),'noindex,nofollow')
+      const description = page.locator('meta[name=description]')
+      assert.equal(await description.count(),city ? 1 : 0)
+      if (city) {
+        const text = await description.getAttribute('content')
+        assert.ok(text.includes(city))
+        assert.match(text,city==='Delhi' ? /study libraries/i : /weekend events/i)
+        assert.match(text,/fictional/i)
+        assert.doesNotMatch(text,/private-marker|12345/)
+      }
+    }
+    assert.deepEqual(errors,[])
+  } finally {
+    await page.close()
+  }
+}
+
 async function verifySponsor(page, market) {
   const slot = page.locator('aside[aria-label="Sponsored placement"]')
   const expected = sponsorEnabled && !!market
@@ -147,6 +177,7 @@ async function keyboardJourney(browser, market, width) {
 let browser
 try {
   browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || undefined})
+  await verifyMarketPages(browser)
   await verifyCollection(browser,url)
   await verifyAttribution(browser,url)
   for (const width of [320,375]) {
@@ -333,6 +364,7 @@ try {
     },{times:1})
     await page.getByRole('button',{name:'Retry'}).click()
     await page.getByText(/Checking listings/).waitFor()
+    assert.equal(await page.title(),'Weekend events · Sydney | CityTau')
     assert.equal(await page.locator('article').count(),0)
     release()
     await page.getByRole('link',{name:'Directions to Parramatta'}).waitFor()
@@ -378,8 +410,15 @@ try {
     await check(0)
     await page.getByText('Show all Sydney examples').click()
     await check(1)
+    await page.locator('article h3 a').click()
+    const detailName = await page.locator('article h2').innerText()
+    assert.ok((await page.title()).includes(detailName))
     await page.route(url+'/api/available', route=>route.fulfill({json:{ids:[]}}))
-    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+    const restoredTitle = await page.evaluate(()=>{
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+      return document.title
+    })
+    assert.equal(restoredTitle,'Weekend events · Sydney | CityTau')
     await page.getByText('No current examples in Sydney').waitFor()
     await verifySponsor(page)
     await check(0)

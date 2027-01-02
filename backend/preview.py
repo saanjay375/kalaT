@@ -92,13 +92,23 @@ def create_app(dist: Path, db: Path, clock: Callable[[], datetime] = utc_now) ->
             raise HTTPException(422, "Invalid report") from exc
         return {"reference": receipt}
 
+    market_pages = {
+        "/in": dist / "in.html",
+        "/in/": dist / "in.html",
+        "/au": dist / "au.html",
+        "/au/": dist / "au.html",
+    }
+
     @app.get("/")
     @app.get("/au")
     @app.get("/in")
     @app.get("/au/{path:path}")
     @app.get("/in/{path:path}")
-    def index():
-        return FileResponse(dist / "index.html")
+    def index(request: Request):
+        page = market_pages.get(request.scope["path"])
+        if page is None or not page.is_file():
+            page = dist / "index.html"
+        return FileResponse(page)
 
     app.mount("/assets", StaticFiles(directory=dist / "assets"))
     return app

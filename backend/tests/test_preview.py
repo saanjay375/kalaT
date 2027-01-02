@@ -69,12 +69,41 @@ def start_preview(dist, database):
 
 
 def test_preview_routes(local_request):
-    for path in ["/", "/au", "/in", "/au/", "/in/example?id=in-02"]:
+    for path in ["/", "/au", "/in", "/au/", "/in/", "/in/example?id=in-02"]:
         assert local_request("GET", path).text == "preview"
     assert local_request("GET", "/assets/test.js").text == "test"
     for path in ["/docs", "/openapi.json", "/listings.json", "/reports.sqlite", "/api/confirm"]:
         assert local_request("GET", path).status_code == 404
     assert local_request("GET").status_code == 405
+
+
+def test_market_pages_use_only_exact_routes(dist, database):
+    (dist / "in.html").write_text("Delhi")
+    (dist / "au.html").write_text("Sydney")
+    request = start_preview(dist, database)
+    for path, expected in [
+        ("/in", "Delhi"),
+        ("/in/?max=900&id=au-01", "Delhi"),
+        ("/au?area=private&market=in", "Sydney"),
+        ("/au/", "Sydney"),
+        ("/?market=in", "preview"),
+        ("/au/in", "preview"),
+        ("/in/au.html", "preview"),
+        ("/in//", "preview"),
+        ("/au//", "preview"),
+    ]:
+        response = request("GET", path)
+        assert response.status_code == 200
+        assert response.text == expected
+    for path in ("/in.html", "/au.html"):
+        assert request("GET", path).status_code == 404
+
+
+def test_missing_market_page_uses_generic_shell(dist, database):
+    (dist / "au.html").write_text("Sydney")
+    request = start_preview(dist, database)
+    assert request("GET", "/au").text == "Sydney"
+    assert request("GET", "/in/?id=in-01").text == "preview"
 
 
 def test_private_receipt_and_trusted_confirmation(local_request, database):
