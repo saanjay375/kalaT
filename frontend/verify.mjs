@@ -4,10 +4,48 @@ import {chromium} from 'playwright'
 const url = process.env.PREVIEW_URL
 assert.match(url ?? '', /^http:\/\/127\.0\.0\.1:\d+$/, 'Run backend/verify_ui.py')
 
+const sponsorEnabled = process.env.VITE_SHOW_SPONSOR !== '0'
+
+async function localOnly(page, errors) {
+  await page.route(uri => uri.origin !== url, route => {
+    errors.push('Unexpected outbound request')
+    return route.abort()
+  })
+}
+
+async function verifySponsor(page, market) {
+  const slot = page.locator('aside[aria-label="Sponsored placement"]')
+  const expected = sponsorEnabled && !!market
+  assert.equal(await slot.count(), expected ? 1 : 0)
+  assert.equal(await page.locator('a[href^="https://cogteo.com/"]').count(), expected ? 1 : 0)
+  if (!expected) return
+
+  assert.ok(await slot.getByText('Sponsored by CogTeo',{exact:true}).isVisible())
+  assert.ok(await slot.getByText('CityTau and CogTeo share the same owner.',{exact:true}).isVisible())
+  const name = market === 'in' ? 'Explore CogTeo India' : 'Explore CogTeo Australia'
+  const action = slot.getByRole('link',{name,exact:true})
+  assert.equal(await action.getAttribute('aria-describedby'),'sponsor-disclosure')
+  assert.equal(await page.locator('#sponsor-disclosure').count(),1)
+  assert.equal((await slot.locator('#sponsor-disclosure').innerText()).replace(/\s+/g,' '),
+    'Sponsored by CogTeo CityTau and CogTeo share the same owner.')
+  assert.equal(await action.getAttribute('href'),'https://cogteo.com/'+market)
+  assert.ok(await action.evaluate(el => {
+    const rect = el.getBoundingClientRect()
+    return el.relList.contains('noreferrer') && (!el.target || el.target === '_self') &&
+      rect.width >= 44 && rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth
+  }), 'Expected a same-tab, no-referrer sponsor link with a 44px target')
+  assert.ok(await slot.evaluate(el => {
+    const box = el.getBoundingClientRect()
+    return box.top >= document.querySelector('form').getBoundingClientRect().bottom &&
+      box.bottom <= document.querySelector('article').getBoundingClientRect().top
+  }), 'Expected sponsor between filters and results')
+  return action
+}
+
 // Gate actual requests rather than guessing how long a slow device takes.
 async function holdNext(page, pattern) {
   const gate = Promise.withResolvers()
-  await page.route(pattern, async route => {
+  await page.route(url+'/'+pattern, async route => {
     await gate.promise
     await route.continue()
   }, {times:1})
@@ -19,6 +57,7 @@ async function keyboardJourney(browser, market, width) {
   page.setDefaultTimeout(5000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
+  await localOnly(page, errors)
   const au = market === 'au'
   const key = name => page.keyboard.press(name)
   const named = (role, name) => page.getByRole(role,{name,exact:true})
@@ -58,6 +97,7 @@ async function keyboardJourney(browser, market, width) {
   await photo.started
   await first.waitFor()
   await fits()
+  const sponsor = await verifySponsor(page,market)
   await tabTo(area)
   await tabTo(page.getByLabel(au ? 'Event date' : 'Open at',{exact:true}))
   await tabTo(budget)
@@ -65,10 +105,12 @@ async function keyboardJourney(browser, market, width) {
   await tabTo(named('button','Apply filters'))
   await key('Enter')
   await page.getByRole('alert').waitFor()
+  await verifySponsor(page)
   await visibleFocus(budget)
   assert.equal(await budget.getAttribute('aria-describedby'),'amount-error')
   await key('ControlOrMeta+a')
   await key('Backspace')
+  if (sponsor) await tabTo(sponsor)
   await tabTo(first)
   const delivered = page.waitForResponse('**/*.jpg')
   photo.release()
@@ -78,6 +120,7 @@ async function keyboardJourney(browser, market, width) {
 
   await key('Enter')
   await tabTo(back)
+  await verifySponsor(page)
   await tabTo(named('link',au ? 'Directions to Parramatta' : 'Directions to Old Rajinder Nagar'))
   await tabTo(issue)
   await key('ArrowDown')
@@ -110,6 +153,7 @@ try {
     page.setDefaultTimeout(4000)
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
+    await localOnly(page, errors)
     async function check(count) {
       await page.waitForFunction(n => document.querySelectorAll('article').length===n,count)
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
@@ -139,11 +183,16 @@ try {
     }
     await page.goto(url+'/au/missing')
     await page.getByText(/Page unavailable/).waitFor()
+    await verifySponsor(page)
     assert.equal(page.url(),url+'/au')
     await page.goto(url+'/in?area=Bad&max=-1&id=missing&notes=ignored#private')
     await page.getByText(/Some filters/).waitFor()
     await page.getByText(/This example/).waitFor()
+    await verifySponsor(page)
     await verifyShare(url+'/in')
+    await page.goto(url+'/in?max=-1')
+    await page.getByText(/Some filters/).waitFor()
+    await verifySponsor(page)
     await page.goto(url+'/in')
     await check(6)
     if(process.env.PREVIEWS) await page.screenshot({path:process.env.PREVIEWS+'/delhi-'+width+'.png'})
@@ -152,6 +201,7 @@ try {
     await page.getByPlaceholder('Any price').fill('1100')
     await page.locator('form button').click()
     await check(1)
+    await verifySponsor(page,'in')
     const list = page.url()
     await verifyShare(list)
     await page.evaluate(()=>{window.denyCopy=true; location.hash='private'})
@@ -170,6 +220,7 @@ try {
     await page.locator('article h3 a').click()
     await page.getByText('Back to results').waitFor()
     await page.getByText('Last checked (sample)').waitFor()
+    await verifySponsor(page)
     await page.getByText('No verified business number').waitFor()
     assert.equal(await page.locator('a[href^="tel:"]').count(),0)
     const directions = page.getByRole('link',{name:'Directions to Rajinder Nagar'})
@@ -180,11 +231,11 @@ try {
     assert.equal(await send.getAttribute('aria-describedby'),'report-storage')
     await page.getByText(/issue category, report time, reference and review status until deleted/).waitFor()
     await issue.selectOption('price')
-    await page.route('**/api/reports', route=>route.abort(),{times:1})
+    await page.route(url+'/api/reports', route=>route.abort(),{times:1})
     await send.click()
     await page.getByText(/Couldn’t send report/).waitFor()
     assert.ok(await send.evaluate(el=>el===document.activeElement))
-    const posted = page.waitForRequest('**/api/reports')
+    const posted = page.waitForRequest(url+'/api/reports')
     await page.keyboard.press('Enter')
     assert.deepEqual((await posted).postDataJSON(),{listing_id:'in-04',category:'price'})
     const receipt = page.getByText(/Report received\. Reference/)
@@ -219,35 +270,38 @@ try {
     await page.getByPlaceholder('Any price').fill('0')
     await page.locator('form button').click()
     await check(2)
+    await verifySponsor(page,'au')
     await page.locator('select').selectOption({label:'Harris Park'})
     await page.locator('form button').click()
     await page.getByText('No matches in this sample').waitFor()
+    await verifySponsor(page)
     await page.getByText('Show all Sydney examples').click()
     await check(6)
     await page.getByPlaceholder('Any price').fill('-1')
     await page.locator('form button').click()
     await page.getByRole('alert').waitFor()
+    await verifySponsor(page)
     assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-invalid')),'true')
-    await page.route('**/*.css', route=>route.abort())
+    await page.route(url+'/**/*.css', route=>route.abort())
     await page.goto(url+'/au')
     await page.getByText('Reload styles').waitFor()
-    await page.unroute('**/*.css')
+    await page.unroute(url+'/**/*.css')
     await page.getByText('Reload styles').click()
     await check(6)
     assert.deepEqual(errors,[])
-    await page.route('**/*.js', route=>route.abort())
+    await page.route(url+'/**/*.js', route=>route.abort())
     await page.goto(url+'/in')
     await page.getByText('try again').waitFor()
-    await page.unroute('**/*.js')
+    await page.unroute(url+'/**/*.js')
     await page.getByText('try again').click()
     await check(6)
-    await page.route('**/api/available', route=>route.abort(),{times:1})
+    await page.route(url+'/api/available', route=>route.abort(),{times:1})
     await page.goto(url+'/au?id=au-01&notes=ignored#private')
     await page.getByText(/Couldn’t load listings/).waitFor()
     assert.equal(await page.locator('article').count(),0)
     let release
     const pending = new Promise(resolve=>{ release=resolve })
-    await page.route('**/api/available', async route=>{
+    await page.route(url+'/api/available', async route=>{
       await pending
       await route.continue()
     },{times:1})
@@ -263,7 +317,7 @@ try {
     }
     page.on('request',countReports)
     const delayed = new Promise(resolve=>{finish=resolve})
-    await page.route('**/api/reports', async route=>{
+    await page.route(url+'/api/reports', async route=>{
       await delayed
       await route.continue()
     },{times:1})
@@ -283,24 +337,34 @@ try {
     await verifyReportPrivacy(url+'/au?id=au-01')
     await page.reload()
     await map.waitFor()
-    await page.route('**/api/available', route=>route.fulfill({json:{ids:['au-02']}}))
-    await page.route('**/api/reports', route=>route.fulfill({status:404}))
+    await page.route(url+'/api/available', route=>route.fulfill({json:{ids:['au-02']}}))
+    await page.route(url+'/api/reports', route=>route.fulfill({status:404}))
     await issue.selectOption('hours')
     await send.click()
     await page.getByText(/This example/).waitFor()
+    await verifySponsor(page)
     await check(1)
     assert.equal(page.url(),url+'/au')
     await page.goto(url+'/au?area=Blacktown&id=au-03')
     await page.getByText('No matches in this sample').waitFor()
+    await verifySponsor(page)
     assert.equal(page.url(),url+'/au?area=Blacktown')
     await check(0)
     await page.getByText('Show all Sydney examples').click()
     await check(1)
-    await page.route('**/api/available', route=>route.fulfill({json:{ids:[]}}))
+    await page.route(url+'/api/available', route=>route.fulfill({json:{ids:[]}}))
     await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
     await page.getByText('No current examples in Sydney').waitFor()
+    await verifySponsor(page)
     await check(0)
     assert.equal(await page.getByText('Show all Sydney examples').count(),0)
+    await page.route(url+'/api/available', route=>route.fulfill({json:{ids:['in-01']}}))
+    await page.goto(url+'/au')
+    await page.getByText('No current examples in Sydney').waitFor()
+    await verifySponsor(page)
+    await page.locator('nav a[href="/in"]').click()
+    await check(1)
+    await verifySponsor(page,'in')
     assert.deepEqual(errors,[])
     await page.close()
     console.log('Guest journey passed at',width)
