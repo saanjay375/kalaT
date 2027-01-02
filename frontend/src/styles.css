@@ -31,10 +31,10 @@ small{font-size:16px;color:#516683;margin-left:4px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(305px,100%),1fr));gap:16px}
 article,.empty{padding:22px;border-radius:17px;border:1px solid #dbe4ef}
 article{position:relative;display:flex;flex-direction:column;align-items:start}
-article:has(a):hover{border-color:#5988ec}
+article:has(h3 a):hover{border-color:#5988ec}
 article strong{color:#1955ca;font-size:14px;margin-bottom:6px}
-article a{color:inherit;font-size:20px}
-article a:after{position:absolute;inset:0;content:''}
+article h3 a{color:inherit;font-size:20px}
+article h3 a:after{position:absolute;inset:0;content:''}
 .features{gap:7px;flex-wrap:wrap;margin-bottom:16px}
 .features span{background:#eff4fb;color:#354e70;padding:4px 10px;font-size:14px;border-radius:9px}
 article b{margin-top:auto}

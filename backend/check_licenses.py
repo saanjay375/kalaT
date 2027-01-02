@@ -7,6 +7,18 @@ from importlib.metadata import distributions
 from pathlib import Path
 
 REVIEWED = {
+    "annotated-doc": "MIT",
+    "anyio": "MIT",
+    "certifi": "MPL-2.0",
+    "click": "BSD-3-Clause",
+    "fastapi": "MIT",
+    "h11": "MIT",
+    "httpcore": "BSD-3-Clause",
+    "httpx": "BSD-3-Clause",
+    "idna": "BSD-3-Clause",
+    "opentelemetry-api": "Apache-2.0",
+    "starlette": "BSD-3-Clause",
+    "uvicorn": "BSD-3-Clause",
     "annotated-types": "MIT",
     "colorama": "BSD License",
     "iniconfig": "MIT",
