@@ -4,7 +4,7 @@ import { examples } from "../src/examples.js";
 
 const libraries = examples.filter((item) => item.market === "in");
 const events = examples.filter((item) => item.market === "au");
-const common = ["id", "name", "market", "area", "priceMinor", "summary", "features"];
+const common = ["id", "name", "market", "area", "currency", "unit", "priceMinor", "summary", "features"];
 const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 test("fixtures stay visibly fictional, have unique IDs and contain only display fields", () => {
@@ -31,6 +31,8 @@ test("Delhi covers three neighbourhoods, ordinary hours, overnight and 24-hour a
     new Set(["Old Rajinder Nagar", "Rajinder Nagar", "Mukherjee Nagar"]),
   );
   for (const item of libraries) {
+    assert.equal(item.currency, "INR");
+    assert.equal(item.unit, "month");
     assert.match(item.open, clock);
     assert.match(item.close, clock);
     assert.ok(item.priceMinor === null || item.priceMinor > 0);
@@ -50,6 +52,8 @@ test("Sydney covers both weekend dates in local summer time with distinct offer 
   );
   assert.deepEqual(new Set(events.map((item) => item.starts.slice(8, 10))), new Set(["06", "07"]));
   for (const item of events) {
+    assert.equal(item.currency, "AUD");
+    assert.equal(item.unit, "person");
     for (const point of [item.starts, item.ends]) {
       assert.match(point, /^2027-02-0[67]T(?:[01]\d|2[0-3]):[0-5]\d:00\+11:00$/);
     }
