@@ -15,6 +15,62 @@ from uuid import uuid4
 
 CATEGORIES = ("price", "hours", "location", "contact", "unavailable", "other")
 
+_CORRECTIONS = """
+    CREATE TABLE corrections (
+        report_id TEXT PRIMARY KEY NOT NULL,
+        listing_id TEXT NOT NULL,
+        category TEXT NOT NULL,
+        reported_utc TEXT NOT NULL,
+        confirmed INTEGER NOT NULL DEFAULT 0 CHECK (confirmed IN (0,1)),
+        UNIQUE (listing_id, category)
+    )
+"""
+_HANDOFF = """
+    CREATE TABLE handoff_events (
+        report_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('assigned', 'confirmed')),
+        operator TEXT NOT NULL,
+        utc_iso TEXT NOT NULL,
+        PRIMARY KEY (report_id, kind)
+    )
+"""
+
+
+def _private_database(path: str | Path) -> Path:
+    database = Path(path).resolve()
+    if database.is_relative_to(Path(__file__).resolve().parents[1]):
+        raise ValueError("Use a private directory outside the application")
+    return database
+
+
+def _schema_tokens(statement: str) -> list[str]:
+    # Both shipped schemas use simple identifiers and single-quoted literals.
+    # Ignore formatting and keyword case while preserving exact CHECK values.
+    return [
+        token if token.startswith("'") else token.lower()
+        for token in re.findall(r"'[^']*'|\w+|[^\s]", statement)
+    ]
+
+
+def _verify_queue(db: sqlite3.Connection) -> None:
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version not in (0, 1):
+        raise sqlite3.DatabaseError("Unknown correction queue version")
+    tables = dict(db.execute("SELECT name, sql FROM sqlite_master WHERE type='table'"))
+    if _schema_tokens(tables.get("corrections", "")) != _schema_tokens(_CORRECTIONS):
+        raise sqlite3.DatabaseError("Invalid correction queue schema")
+    if "handoff_events" not in tables:
+        # The original queue predates reviewer handoff. Keep all receipts and decisions.
+        if version != 0 or set(tables) != {"corrections"}:
+            raise sqlite3.DatabaseError("Ambiguous legacy correction queue")
+        db.execute(_HANDOFF)
+    elif _schema_tokens(tables["handoff_events"]) != _schema_tokens(_HANDOFF):
+        raise sqlite3.DatabaseError("Invalid correction queue schema")
+    if version == 0:
+        # Both earlier releases were unmarked. Record the verified schema in
+        # the same transaction so a missing handoff table cannot look legacy.
+        db.execute("PRAGMA user_version = 1")
+
 
 def _utc(value: datetime) -> datetime:
     if not isinstance(value, datetime) or value.utcoffset() is None:
@@ -34,10 +90,20 @@ def _cutoff(value: object) -> datetime:
 
 
 class CorrectionStore:
+    @staticmethod
+    def initialize(path: str | Path) -> None:
+        """Reserve a new private queue explicitly. Never replace an existing file."""
+        database = _private_database(path)
+        database.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        Path(path).touch(mode=0o600, exist_ok=False)
+        with closing(sqlite3.connect(database.as_uri() + "?mode=rw", uri=True)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(_CORRECTIONS)
+            db.execute(_HANDOFF)
+            db.execute("PRAGMA user_version = 1")
+
     def __init__(self, path: str | Path, listings: Mapping[str, Mapping[str, object]]) -> None:
-        database = Path(path).resolve()
-        if database.is_relative_to(Path(__file__).resolve().parents[1]):
-            raise ValueError("Use a private directory outside the application")
+        database = _private_database(path)
         self._cutoffs = {}
         for listing_id, metadata in listings.items():
             if not isinstance(listing_id, str) or not re.fullmatch(
@@ -49,29 +115,11 @@ class CorrectionStore:
                 expiry = min(expiry, _cutoff(metadata["ends"]))
             self._cutoffs[listing_id] = expiry
 
-        # Open an existing private database on subsequent reads. Losing the file
-        # must not silently reset previously confirmed disputes.
+        # Startup and later reads must never recreate a lost suppression history.
         self._uri = database.as_uri() + "?mode=rw"
-        with closing(sqlite3.connect(database)) as db, db:
-            db.execute("""
-                CREATE TABLE IF NOT EXISTS corrections (
-                    report_id TEXT PRIMARY KEY NOT NULL,
-                    listing_id TEXT NOT NULL,
-                    category TEXT NOT NULL,
-                    reported_utc TEXT NOT NULL,
-                    confirmed INTEGER NOT NULL DEFAULT 0 CHECK (confirmed IN (0,1)),
-                    UNIQUE (listing_id, category)
-                )
-            """)
-            db.execute("""
-                CREATE TABLE IF NOT EXISTS handoff_events (
-                    report_id TEXT NOT NULL,
-                    kind TEXT NOT NULL CHECK (kind IN ('assigned', 'confirmed')),
-                    operator TEXT NOT NULL,
-                    utc_iso TEXT NOT NULL,
-                    PRIMARY KEY (report_id, kind)
-                )
-            """)
+        with closing(sqlite3.connect(self._uri, uri=True)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            _verify_queue(db)
 
     def visible_ids(self, *, now: datetime) -> list[str]:
         return list(self.visible_cutoffs(now=now))

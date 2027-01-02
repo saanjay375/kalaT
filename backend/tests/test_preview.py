@@ -32,8 +32,14 @@ def dist(tmp_path):
 
 
 @pytest.fixture
-def database(tmp_path):
+def uninitialized(tmp_path):
     return tmp_path / "private" / "reports.sqlite"
+
+
+@pytest.fixture
+def database(uninitialized):
+    CorrectionStore.initialize(uninitialized)
+    return uninitialized
 
 
 @pytest.fixture(autouse=True)
@@ -223,12 +229,57 @@ def test_launcher_disables_access_logging(monkeypatch):
     run = Mock()
     monkeypatch.setattr(preview, "create_app", lambda build, database: app)
     monkeypatch.setattr(preview.uvicorn, "run", run)
-    preview.main()
+    preview.main([])
     run.assert_called_once()
     assert run.call_args.args == (app,)
     assert run.call_args.kwargs["host"] == "127.0.0.1"
     assert run.call_args.kwargs["proxy_headers"] is False
     assert run.call_args.kwargs["access_log"] is False
+
+
+@pytest.fixture
+def launcher(tmp_path, monkeypatch, dist):
+    monkeypatch.setattr(preview.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(preview, "create_app", lambda build, database: create_app(dist, database))
+    run = Mock()
+    monkeypatch.setattr(preview.uvicorn, "run", run)
+    return tmp_path / ".citytau" / "reports.sqlite", run
+
+
+def test_explicit_init_only_once(launcher):
+    path, run = launcher
+    with pytest.raises(SystemExit, match="restore.*--init-db"):
+        preview.main([])
+    with pytest.raises(SystemExit):
+        preview.main(["--init"])
+    assert not path.parent.exists()
+    preview.main(["--init-db"])
+    store = CorrectionStore(path, LISTINGS)
+    receipt = store.report("au-01", "price", now=NOW)
+    store.confirm_dispute(receipt)
+    with pytest.raises(SystemExit, match="already exists"):
+        preview.main(["--init-db"])
+    run.assert_not_called()
+    preview.main([])
+    run.assert_called_once()
+    assert CorrectionStore(path, LISTINGS).visible_ids(now=NOW) == []
+
+
+@pytest.mark.parametrize("replacement", [None, b"", b"private data"])
+def test_restart_requires_original_queue(launcher, replacement):
+    path, run = launcher
+    preview.main(["--init-db"])
+    path.unlink()
+    if replacement is not None:
+        path.write_bytes(replacement)
+    with pytest.raises(SystemExit, match="restore") as failure:
+        preview.main([])
+    assert "private data" not in str(failure.value)
+    run.assert_not_called()
+    if replacement is None:
+        assert not path.exists()
+    else:
+        assert path.read_bytes() == replacement
 
 
 def test_report_keeps_only_required_fields(local_request, database):
@@ -283,18 +334,18 @@ def test_market_pause_and_restore(dist, database, monkeypatch, disabled, active)
 
 
 @pytest.mark.parametrize("invalid", ["", "AU", "in,au", "au ", "other"])
-def test_reject_invalid_market(dist, database, monkeypatch, invalid):
+def test_reject_invalid_market(dist, uninitialized, monkeypatch, invalid):
     monkeypatch.setenv("CITYTAU_DISABLED_MARKET", invalid)
     with pytest.raises(ValueError, match="CITYTAU_DISABLED_MARKET"):
-        create_app(dist, database)
-    assert not database.exists()
+        create_app(dist, uninitialized)
+    assert not uninitialized.exists()
 
 
-def test_require_market_prefix(dist, database):
+def test_require_market_prefix(dist, uninitialized):
     (dist / "listings.json").write_text(json.dumps({"other": LISTINGS["au-01"]}))
     with pytest.raises(ValueError, match="listing IDs"):
-        create_app(dist, database)
-    assert not database.exists()
+        create_app(dist, uninitialized)
+    assert not uninitialized.exists()
 
 
 LIBRARY = dict(
@@ -473,10 +524,10 @@ def test_catalogue_rejects_bad_id_even_when_index_matches(dist, database, catalo
     assert start_preview(dist, database)("GET", "/api/catalogue/in").status_code == 503
 
 
-def test_reject_invalid_event_metadata_before_opening_store(dist, database, catalogue):
+def test_reject_invalid_event_metadata_before_opening_store(dist, uninitialized, catalogue):
     _, metadata = catalogue
     metadata["au-01"] = None
     (dist / "listings.json").write_text(json.dumps(metadata))
     with pytest.raises(ValueError, match="Invalid listing metadata"):
-        start_preview(dist, database)
-    assert not database.exists()
+        start_preview(dist, uninitialized)
+    assert not uninitialized.exists()
