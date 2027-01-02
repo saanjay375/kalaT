@@ -139,6 +139,8 @@ For each refresh, screen the entire replacement snapshot with its own check time
 
 For monthly library fees, record `monthly_access` as `"full"` for all opening hours or as an object such as `{"slot":"8 hours per day"}` for limited access. Omission or null means unknown. Never infer entitlement from venue hours. Omit access for day and shift fees. Include one `fields.monthly_access` evidence reference only when access is known. The reviewed snapshot must match the entire restriction. Unknown prices still require field coverage.
 
+Conflict checks ignore standard Unicode variation selectors in names, venues and locality labels. Known Delhi locality aliases also match single hyphens in place of spaces. The comparison leaves submitted labels intact. A rejected byte or bytearray ID still flags another row with the same decoded ID for review.
+
 Use text for source URLs in both candidate records and review snapshots. The offline checker also accepts an already parsed `HttpUrl`. It rejects byte strings before URL conversion. An invalid record still counts when checking for conflicts.
 
 Event status `scheduled` leaves ticket availability unknown. Use `sold_out` for a confirmed sellout. Like cancelled and disputed events, these occurrences are excluded even with complete evidence. A malformed sellout notice identifying a series blocks that series pending review.
