@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, ref, toRefs, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, toRefs, watch } from 'vue'
 
 const props = defineProps({ state: { type: Object, required: true } })
 const { category, sending, failedCategory, receipt } = toRefs(props.state)
@@ -13,6 +13,31 @@ const reasons = {
 }
 const confirmation = ref(null)
 const submitButton = ref(null)
+const reasonField = ref(null)
+
+// The catalogue temporarily removes this form even if another listing expired.
+// Remember only the control, scoped to this listing's in-memory report.
+onBeforeUnmount(() => {
+  if (document.hidden || !document.hasFocus()) return
+  const active = document.activeElement
+  if (active === reasonField.value) props.state.focusTarget = 'reason'
+  else if (active === submitButton.value || active === confirmation.value) {
+    props.state.focusTarget = 'submission'
+  }
+})
+
+onMounted(() => {
+  const target = props.state.focusTarget
+  props.state.focusTarget = ''
+  if (!target || document.hidden || !document.hasFocus() || document.activeElement !== document.body) return
+  const field = target === 'reason' ? reasonField.value : confirmation.value ?? submitButton.value
+  props.state.restoring = true
+  try {
+    field?.focus()
+  } finally {
+    props.state.restoring = false
+  }
+})
 
 watch(receipt, async value => {
   if (!value || document.activeElement !== submitButton.value) return
@@ -56,7 +81,7 @@ async function submit() {
   <section aria-label="Report a correction">
     <form v-if="!receipt" @submit.prevent="submit">
       <label>What needs correcting?
-        <select v-model="category" :disabled="sending" required>
+        <select ref="reasonField" v-model="category" :disabled="sending" required>
           <option value="" disabled>Select a reason</option>
           <option v-for="(label, code) in reasons" :key="code" :value="code">{{ label }}</option>
         </select>

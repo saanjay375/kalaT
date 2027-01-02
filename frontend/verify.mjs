@@ -1058,12 +1058,17 @@ try {
       await holdReport
       await route.fulfill({json:{reference:'a'.repeat(32)}})
     })
-    let expired = 0
+    let expired = -1
     await page.route(auCatalogue, route=>route.fulfill({
       headers:{'X-CityTau-Refresh-Ms':'5000'},
-      json:{items:examples.filter(row=>row.market==='au').slice(expired++)},
+      json:{items:examples.filter(row=>row.market==='au').slice(Math.max(0,expired++))},
     }))
     await page.goto(url+'/au?id=au-03')
+    await issue.focus()
+    const categoryRefresh = page.waitForResponse(auCatalogue)
+    await page.clock.fastForward(5001)
+    await categoryRefresh
+    assert.ok(await issue.evaluate(el=>el===document.activeElement))
     await issue.selectOption('price')
     const postedReport = page.waitForRequest(url+'/api/reports')
     await send.click()
@@ -1077,18 +1082,65 @@ try {
     try {
       await advance()
       assert.equal(await issue.isDisabled(),true)
+      assert.ok(await sendingReport.evaluate(el=>el===document.activeElement))
     } finally {
       releaseReport()
     }
     await receipt.waitFor()
     const savedReceipt = await receipt.innerText()
+    assert.ok(await receipt.evaluate(el=>el===document.activeElement))
     await advance()
     checkShareValue(await receipt.innerText(),savedReceipt)
+    assert.ok(await receipt.evaluate(el=>el===document.activeElement))
     assert.equal(reports,1)
     await advance()
     await page.getByText(/This example isn/).waitFor()
     assert.equal(await receipt.count(),0)
     await verifyShare(url+'/au',copyResults)
+
+    // The report can finish while the replacement catalogue is still loading.
+    // Interacting during that gap cancels the pending focus transfer.
+    for (const interrupt of [false,true]) {
+      const catalogueGate = Promise.withResolvers()
+      const reportGate = Promise.withResolvers()
+      let submissions = 0
+      const completeReport = async route=>{
+        submissions++
+        await reportGate.promise
+        await route.fulfill({json:{reference:'b'.repeat(32)}})
+      }
+      await page.route(reportsURL,completeReport)
+      try {
+        // Refresh before the pending report reaches its ten-second timeout.
+        await page.route(auCatalogue,route=>route.fulfill({
+          headers:{'X-CityTau-Refresh-Ms':'5000'},json:items('au-01'),
+        }),{times:1})
+        await page.goto(url+'/au?id=au-01')
+        await issue.selectOption('hours')
+        await page.route(auCatalogue,async route=>{
+          await catalogueGate.promise
+          await route.fulfill({headers,json:items('au-01')})
+        },{times:1})
+        const submitted = page.waitForRequest(reportsURL)
+        await send.press('Enter')
+        await submitted
+        await page.clock.fastForward(5001)
+        await page.getByText(/Checking listings/).waitFor()
+        assert.equal(await sendingReport.count(),0)
+        if (interrupt) await page.keyboard.press('Escape')
+        const reply = page.waitForResponse(reportsURL)
+        reportGate.resolve()
+        await (await reply).finished()
+        catalogueGate.resolve()
+        await receipt.waitFor()
+        assert.equal(await receipt.evaluate(el=>el===document.activeElement),!interrupt)
+        assert.equal(submissions,1)
+      } finally {
+        reportGate.resolve()
+        catalogueGate.resolve()
+        await page.unroute(reportsURL,completeReport)
+      }
+    }
 
     for (const [market,area,other,type,value] of [
       ['in','Rajinder Nagar','Mukherjee Nagar','time','18:30'],
