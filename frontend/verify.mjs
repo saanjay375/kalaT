@@ -5,6 +5,7 @@ import {readdir,readFile} from 'node:fs/promises'
 import {verifyCollection} from './checks/collection.mjs'
 import {verifyAttribution} from './checks/journeys.mjs'
 import {verifyReopen} from './checks/reopen.mjs'
+import {checkShareValue} from './checks/share.mjs'
 
 const url = process.env.PREVIEW_URL
 assert.match(url ?? '', /^http:\/\/127\.0\.0\.1:\d+$/, 'Run backend/verify_ui.py')
@@ -246,7 +247,10 @@ try {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'clipboard', {value:{
         writeText: async value => {
-          if (window.denyCopy) throw new Error('denied')
+          if (window.denyCopy) {
+            window.deniedLinks?.push(value)
+            throw new Error('denied')
+          }
           window.savedLink = value
         }
       }})
@@ -254,7 +258,7 @@ try {
     const copy = page.getByRole('button',{name:'Copy link',exact:true})
     const copyResults = page.getByRole('button',{name:'Copy results link',exact:true})
     async function verifyShare(expected,action=copy) {
-      assert.equal(page.url(),expected)
+      checkShareValue(page.url(),expected)
       assert.equal(await page.locator('button[aria-describedby="share-scope"]').count(),1)
       assert.equal(await action.getAttribute('aria-describedby'),'share-scope')
       const scope = await page.locator('#share-scope').innerText()
@@ -263,13 +267,35 @@ try {
       else assert.match(scope,/no individual listing/i)
       await page.evaluate(()=>{ window.savedLink = null })
       await action.click()
-      assert.equal(await page.evaluate(()=>window.savedLink),expected)
+      checkShareValue(await page.evaluate(()=>window.savedLink),expected)
+    }
+    const manualLink = page.getByLabel('Preview link')
+    async function verifyDeniedShare(expected) {
+      await page.evaluate(()=>{
+        window.savedLink = null
+        window.deniedLinks = []
+        window.denyCopy = true
+      })
+      await copy.press('Enter')
+      await page.getByText(/Copy the address/).waitFor()
+      checkShareValue(page.url(),expected)
+      checkShareValue(await page.evaluate(()=>window.deniedLinks),[expected])
+      checkShareValue(await page.evaluate(()=>window.savedLink),null)
+      checkShareValue(await manualLink.inputValue(),expected)
+      await page.keyboard.press('Tab')
+      assert.ok(await manualLink.evaluate(el=>el===document.activeElement && el.readOnly &&
+        el.selectionStart===0 && el.selectionEnd===el.value.length))
+      await page.evaluate(()=>{window.denyCopy=false})
+      await verifyShare(expected)
+      await page.getByText('Link copied for this preview.').waitFor()
+      assert.equal(await manualLink.count(),0)
     }
     async function verifyReportPrivacy(expected) {
       const reference = (await receipt.innerText()).match(/[a-f0-9]{32}/)?.[0]
       assert.ok(reference)
       assert.ok(await page.locator('a').evaluateAll((links,ref)=>links.every(a=>!a.href.includes(ref)),reference))
-      await verifyShare(expected)
+      await verifyDeniedShare(expected)
+      assert.ok((await receipt.innerText()).includes(reference))
     }
     for (const [market,city,encoded] of [['in','Delhi','/%69n'],['au','Sydney','/%61u']]) {
       const guide = url+'/'+market
@@ -420,15 +446,14 @@ try {
     await page.evaluate(()=>{window.denyCopy=true; location.hash='private'})
     await page.getByText('Copy link').click()
     await page.getByText(/Copy the address/).waitFor()
-    const manualLink = page.getByLabel('Preview link')
-    assert.equal(await manualLink.inputValue(),list)
+    checkShareValue(await manualLink.inputValue(),list)
     await page.keyboard.press('Tab')
     assert.ok(await manualLink.evaluate(el=>el===document.activeElement &&
       el.selectionStart===0 && el.selectionEnd===el.value.length))
     await page.evaluate(()=>{window.denyCopy=false; window.savedLink=null})
     await copy.click()
     await page.getByText('Link copied for this preview.').waitFor()
-    assert.equal(await page.evaluate(()=>window.savedLink),list)
+    checkShareValue(await page.evaluate(()=>window.savedLink),list)
     assert.equal(await manualLink.count(),0)
     await page.locator('article h3 a').click()
     await page.getByText('Back to results').waitFor()
@@ -624,8 +649,8 @@ try {
     await page.evaluate(()=>{ window.denyCopy=true; window.savedLink=null; location.hash='private' })
     await copyResults.press('Enter')
     await page.getByText(/Copy the address/).waitFor()
-    assert.equal(await page.evaluate(()=>window.savedLink),null)
-    assert.equal(await manualLink.inputValue(),resultsURL)
+    checkShareValue(await page.evaluate(()=>window.savedLink),null)
+    checkShareValue(await manualLink.inputValue(),resultsURL)
     await page.keyboard.press('Tab')
     assert.ok(await manualLink.evaluate(el=>el===document.activeElement && el.readOnly &&
       el.selectionStart===0 && el.selectionEnd===el.value.length))
@@ -821,7 +846,7 @@ try {
     await receipt.waitFor()
     const savedReceipt = await receipt.innerText()
     await advance()
-    assert.equal(await receipt.innerText(),savedReceipt)
+    checkShareValue(await receipt.innerText(),savedReceipt)
     assert.equal(reports,1)
     await advance()
     await page.getByText(/This example isn/).waitFor()
@@ -907,7 +932,7 @@ try {
       assert.equal(await when.inputValue(),value)
       assert.equal(await amount.inputValue(),'123.45')
       assert.deepEqual(await page.locator('article > strong').allTextContents(),[area,area])
-      await verifyShare(appliedURL)
+      await verifyDeniedShare(appliedURL)
 
       await amount.fill('-1')
       await page.getByRole('button',{name:'Apply filters'}).click()

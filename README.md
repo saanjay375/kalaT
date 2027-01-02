@@ -41,6 +41,8 @@ City photography from Unsplash under the [Unsplash Licence](https://unsplash.com
 
 Anyone with a copied link can see its filters and any included example ID. The browser may keep them in history or on the clipboard. The link excludes correction categories, receipts and unrelated query parameters. Opening directions sends the neighbourhood and region to Google Maps. The preview suppresses the referring URL.
 
+When clipboard access fails, the read-only fallback contains the same link as a successful copy. Both use applied filters and exclude unsaved edits. Browser checks simulate denial and retry in both markets with a visible correction receipt and with restored filter edits. They use a simulated clipboard.
+
 Assigned cases also have a private history of role aliases, event types and decision times. The local report stores the listing ID, category, first submission time in UTC, receipt ID and confirmation flag. It collects no reporter name or free text. A receipt alone gives guests no access to read or moderate reports. The documented launcher disables HTTP access logging. The preview asks clients not to cache responses. Neither control removes browser history, screenshots or copies held in backups.
 
 There is no automatic deletion. Listing expiry, market pauses and confirmed disputes do not erase the report. Restrict access to the local account and its backups. Before using real data, define retention, deletion and moderation responsibilities and keep confirmed suppression independent of report cleanup. No public submissions are enabled.
