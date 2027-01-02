@@ -91,6 +91,8 @@ The preview ignores invisible zero-width spaces (U+200B) in pasted area names. T
 
 When the preview cleans a link, it remembers warnings about an unavailable page, invalid filters or a missing listing across catalogue rechecks in that document. These warnings keep sponsorship hidden. Opening the cleaned results link in a fresh page starts without the old warnings. The preview retains only the warning flags for this purpose.
 
+On a loaded guide, press Tab and then Enter to skip the navigation and filters. Focus moves to the results heading or the selected listing without changing the link. The heading refers to any link warnings. A catalogue refresh restores focus there if the visitor has stayed on the heading.
+
 ## When filters return no matches
 
 If removing one filter would reveal current listings, the empty results page offers that change with the matching count. Each link keeps the other applied filters. Removing the price limit can reveal unknown fees. The visitor chooses whether to change filters. When clearing the only filter would show the whole market, the existing show-all link handles that case.

@@ -140,6 +140,22 @@ async function keyboardJourney(browser, market, width) {
   async function fits() {
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
   }
+  async function skipToContent(detail) {
+    const skip = named('link',detail ? 'Skip to listing' : 'Skip to results')
+    await skip.waitFor()
+    const before = page.url()
+    const length = await page.evaluate(()=>history.length)
+    await key('Tab')
+    await visibleFocus(skip)
+    await fits()
+    await key('Enter')
+    await visibleFocus(page.locator(detail ? 'article h2' : '.row h2'))
+    checkShareValue(page.url(),before)
+    assert.equal(await page.evaluate(()=>history.length),length)
+    await key('Tab')
+    await visibleFocus(detail ? page.locator('a[aria-describedby="route-scope"]') :
+      named('button','Copy link'))
+  }
 
   const script = await holdNext(page,'**/*.js')
   await Promise.all([page.goto(url+'/'+market,{waitUntil:'commit'}), script.started])
@@ -151,7 +167,8 @@ async function keyboardJourney(browser, market, width) {
   await first.waitFor()
   await fits()
   const sponsor = await verifySponsor(page,market)
-  await tabTo(area)
+  await skipToContent(false)
+  await tabTo(area,'Shift+Tab')
   await tabTo(page.getByLabel(au ? 'Event date' : 'Open at',{exact:true}))
   await tabTo(budget)
   await page.keyboard.type('-1')
@@ -172,7 +189,8 @@ async function keyboardJourney(browser, market, width) {
   await visibleFocus(first)
 
   await key('Enter')
-  await tabTo(back)
+  await skipToContent(true)
+  await tabTo(back,'Shift+Tab')
   await verifySponsor(page)
   await tabTo(named('link',au ? 'Directions to Parramatta' : 'Directions to Old Rajinder Nagar'))
   await tabTo(issue)
