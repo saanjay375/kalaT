@@ -119,6 +119,10 @@ Distinct branches with identical names in one locality are held for review.
 
 For each refresh, screen the entire replacement snapshot with its own check time. Compare accepted IDs and prices with the previous result. Drop unavailable rows from the displayed set even if they were accepted earlier. Review quarantine reasons before considering any reinstatement. An event ending at the check instant is over. Sydney times use an explicit local offset to distinguish the two occurrences of a repeated hour.
 
+For monthly library fees, record `monthly_access` as `"full"` for all opening hours or as an object such as `{"slot":"8 hours per day"}` for limited access. Omission or null means unknown. Never infer entitlement from venue hours. Omit access for day and shift fees. Include one `fields.monthly_access` evidence reference only when access is known. The reviewed snapshot must match the entire restriction. Unknown prices still require field coverage.
+
+Event status `scheduled` leaves ticket availability unknown. Use `sold_out` for a confirmed sellout. Like cancelled and disputed events, these occurrences are excluded even with complete evidence. A malformed sellout notice identifying a series blocks that series pending review.
+
 Private files live outside the checkout. Keep the field-level permission review and cancellation lookup URL there, under the opaque reference `evidence:<slug>`. Screen only the minimal facts in a dictionary. A reference has a syntax check, not a lookup. Never treat it as proof by itself.
 
 Collision checks use stable IDs or normalised names and localities. Events also use venue and start instant. A malformed cancellation with a recognisable series blocks its whole series pending review. Changed names or missing identity fields require separate manual resolution. Review different plans at a single library together.
@@ -138,7 +142,7 @@ From `backend`, call `audit.audit_snapshot(rows, reviews_by_id, now=clock, max_a
 Key the separate review dictionary by listing ID. Each value contains the following fields.
 
 - `snapshot` holds a separate copy of the candidate dictionary as reviewed. Normalised model values must still match, including the source, rights basis, reference, price and check dates.
-- `fields` maps every candidate field except `id`, `source`, `rights_ref`, `rights_basis`, `checked` and `expires` to the candidate's evidence reference. Include fields whose value is unknown. This format supports one evidence record covering all those fields.
+- `fields` maps every candidate field except `id`, `source`, `rights_ref`, `rights_basis`, `checked` and `expires` to the candidate's evidence reference. Include unknown prices. Omit `monthly_access` when unknown. This format supports one evidence record covering all those fields.
 - `reviewed` and `until` are offset-aware timestamps. The review must be at least as recent as the candidate check, and the end is exclusive. Set `withdrawn` to the Boolean `false` only while the review remains in effect.
 - Events require a `cancellation_url` using HTTP or HTTPS without credentials. Omit this key for libraries.
 
