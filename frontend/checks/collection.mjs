@@ -28,18 +28,31 @@ async function prepareMarket(context, url, market, assets) {
       return route.abort()
     }
     if (document) documents++
-    if (available) availability++
+    if (available) {
+      availability++
+      const headers = await request.allHeaders()
+      if ('referer' in headers || 'cookie' in headers) {
+        blocked++
+        return route.abort()
+      }
+    }
     // Do not follow redirects outside the local preview.
     const response = await route.fetch({maxRedirects:0})
     if (!response.ok()) {
       blocked++
       return route.abort()
     }
+    // Shorten only the first detail lifetime. Keep the actual preview payload.
+    if (available && availability === 3) {
+      const headers = {...response.headers(), 'x-citytau-refresh-ms':'60000'}
+      return route.fulfill({response, headers})
+    }
     return route.fulfill({response})
   })
   context.on('response', response => cookies.push(response.headerValue('set-cookie')))
 
   const page = await context.newPage()
+  await page.clock.install()
   page.setDefaultTimeout(5000)
   async function snapshot(view) {
     await page.waitForURL(expectedDocument)
@@ -94,13 +107,20 @@ async function prepareMarket(context, url, market, assets) {
     expectedDocument = filtered + '&id=' + id
     await first.click()
     await snapshot('details')
+    assert.equal(availability,3)
+    const original = await page.locator('article').elementHandle()
+    await page.clock.fastForward(60001)
+    await original.waitForElementState('hidden')
+    await snapshot('details')
+    assert.equal(documents,3)
+    assert.equal(availability,4)
     expectedDocument = filtered
     await page.getByRole('link',{name:'Back to results'}).click()
     await snapshot('return')
     await page.close()
     assert.equal(blocked,0)
     assert.equal(documents,4)
-    assert.equal(availability,4)
+    assert.equal(availability,5)
     assert.ok(cookies.length >= documents + availability)
     assert.ok((await Promise.all(cookies)).every(value => value === null),'Unexpected Set-Cookie')
   }
