@@ -59,6 +59,7 @@ test('rejects the entire response on malformed, duplicate or mixed-market record
   assert.throws(() => parseCatalogue({items:[]},'other'),TypeError)
   for (const row of [event,library]) {
     for (const key of Object.keys(row)) {
+      if (row.market === 'in' && key === 'monthlyAccess') continue
       const incomplete = {...row}
       delete incomplete[key]
       assert.throws(() => parseCatalogue({items:[incomplete]},row.market),TypeError)
@@ -69,6 +70,38 @@ test('rejects the entire response on malformed, duplicate or mixed-market record
       {currency:'USD'}, {unit:'day'}, {priceMinor:-1}, {priceMinor:1.5}, {priceMinor:'0'}]) {
       assert.throws(() => parseCatalogue({items:[{...row,...patch}]},row.market),TypeError)
     }
+  }
+})
+
+test('Delhi monthly access is optional and independent of a required price field', () => {
+  const legacy = {...library,priceMinor:null}
+  delete legacy.monthlyAccess
+  const items = [legacy,{...legacy,id:'in-02',monthlyAccess:null},{...legacy,id:'in-03',monthlyAccess:'full'}]
+  assert.deepEqual(parseCatalogue({items},'in'),items)
+  for (const item of items) {
+    const missing = {...item}
+    delete missing.priceMinor
+    assert.throws(() => parseCatalogue({items:[missing]},'in'),TypeError)
+  }
+})
+
+test('a restricted monthly slot is an immutable copy of the supplied terms', () => {
+  const monthlyAccess = {slot:'8 hours per day'}
+  const [row] = parseCatalogue({items:[{...library,monthlyAccess}]},'in')
+  monthlyAccess.slot = 'Evenings'
+  assert.deepEqual(row.monthlyAccess,{slot:'8 hours per day'})
+  assert.throws(() => { row.monthlyAccess.slot = 'Changed' },TypeError)
+})
+
+test('rejects malformed monthly access and any Sydney access field', () => {
+  for (const monthlyAccess of [undefined,false,1,'','Full','slot',[],{}, {slot:null},{slot:8},
+    {slot:' '},{slot:['Morning']},{slot:'Morning',extra:true},{slot:'www.example.org'},
+    {slot:'https://example.org'},{slot:'name@example.org'},{slot:'1234567'}]) {
+    const items = [library,{...library,id:'in-02',monthlyAccess}]
+    assert.throws(() => parseCatalogue({items},'in'),TypeError)
+  }
+  for (const monthlyAccess of [null,'full',{slot:'Morning'}]) {
+    assert.throws(() => parseCatalogue({items:[{...event,monthlyAccess}]},'au'),TypeError)
   }
 })
 

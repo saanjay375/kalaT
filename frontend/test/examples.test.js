@@ -19,6 +19,15 @@ test("fixtures stay visibly fictional, have unique IDs and contain only display 
     assert.ok(item.features.every((feature) => feature.trim().length > 0 && feature.length <= 20));
     assert.doesNotMatch([item.name, item.summary, ...item.features].join(" "), /https?:|www\.|@|\d{7}/i);
     const fields = item.market === "in" ? ["open", "close"] : ["starts", "ends"];
+    if (item.market === "in" && Object.hasOwn(item, "monthlyAccess")) {
+      fields.push("monthlyAccess");
+      const access = item.monthlyAccess;
+      if (access !== null && access !== "full") {
+        assert.deepEqual(Object.keys(access), ["slot"]);
+        assert.match(access.slot, /\S/);
+        assert.doesNotMatch(access.slot, /https?:|www\.|@|\d{7}/i);
+      }
+    }
     assert.deepEqual(Object.keys(item).sort(), [...common, ...fields].sort());
     assert.ok(item.priceMinor === null || (Number.isSafeInteger(item.priceMinor) && item.priceMinor >= 0));
   }

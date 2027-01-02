@@ -408,6 +408,49 @@ def test_catalogue_filters_before_delivery(dist, database, catalogue):
     assert request("GET", "/api/catalogue/in").json() == {"items": [items[0], LIBRARY]}
 
 
+@pytest.mark.parametrize("access", [None, "full", {"slot": "8 hours per day"}])
+def test_monthly_access_preserves_legacy_rows_and_null_prices(dist, database, catalogue, access):
+    items, _ = catalogue
+    items[2] = LIBRARY | {"monthlyAccess": access}
+    (dist / "fixtures.json").write_text(json.dumps(items))
+    request = start_preview(dist, database)
+    assert request("GET", "/api/catalogue/in").json() == {"items": [items[0], items[2]]}
+    assert request("GET", "/api/catalogue/au").json() == {"items": [EVENT]}
+
+
+@pytest.mark.parametrize(
+    "access",
+    [
+        "unknown",
+        True,
+        {},
+        {"slot": None},
+        {"slot": 8},
+        {"slot": " \t\ufeff"},
+        {"slot": "Morning", "extra": True},
+        {"slot": "HTTPS://example.org"},
+        {"slot": "www.example.org"},
+        {"slot": "sample@example.org"},
+        {"slot": "1234567"},
+    ],
+)
+def test_invalid_monthly_access_rejects_whole_catalogue(dist, database, catalogue, access):
+    items, _ = catalogue
+    items[0]["monthlyAccess"] = access
+    (dist / "fixtures.json").write_text(json.dumps(items))
+    request = start_preview(dist, database)
+    for market in ("in", "au"):
+        assert request("GET", "/api/catalogue/" + market).status_code == 503
+
+
+def test_access_does_not_make_price_optional(dist, database, catalogue):
+    items, _ = catalogue
+    items[2] = LIBRARY | {"monthlyAccess": "full"}
+    del items[2]["priceMinor"]
+    (dist / "fixtures.json").write_text(json.dumps(items))
+    assert start_preview(dist, database)("GET", "/api/catalogue/in").status_code == 503
+
+
 def test_refresh_tracks_only_returned_rows(dist, database, catalogue):
     items, metadata = catalogue
     expiry = NOW + timedelta(hours=2, microseconds=1999)
@@ -461,6 +504,9 @@ def test_catalogue_market_pause(dist, database, catalogue, paused, monkeypatch):
     "change",
     [
         {"extra": "private"},
+        {"monthlyAccess": None},
+        {"monthlyAccess": "full"},
+        {"monthlyAccess": {"slot": "Morning"}},
         {"market": "in"},
         {"id": "in-02"},
         {"id": "au-09"},
