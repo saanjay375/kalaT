@@ -1,5 +1,5 @@
 <script setup>
-import {reactive, ref} from 'vue'
+import {onBeforeUnmount, onMounted, ref} from 'vue'
 import {readFilters, resolveArea, searchParams, matches, formatCost} from './discovery.js'
 import {areas as marketAreas, marketForPath} from './catalogue.js'
 import ListingDetails from './ListingDetails.vue'
@@ -8,6 +8,7 @@ import ReportCorrection from './ReportCorrection.vue'
 const props = defineProps({
   catalogue: { type: Array, required: true },
   correctionFor: { type: Function, required: true },
+  draftFor: { type: Function, required: true },
 })
 
 const path = location.pathname.replace(/\/$/, '')
@@ -20,7 +21,6 @@ const params = new URLSearchParams(location.search)
 const applied = readFilters(market, params)
 applied.area = resolveArea(market, applied.area, areas)
 const rows = props.catalogue
-const form = reactive({...applied})
 const filtered = rows.filter(item => matches(item, applied))
 const current = filtered.find(item => item.id === params.get('id'))
 const correction = props.correctionFor(current?.id)
@@ -31,6 +31,8 @@ const link = (filters, id) => {
   return '/' + market + (query.size ? '?' + query : '')
 }
 const listURL = link(applied)
+const draft = props.draftFor(listURL, applied)
+const {form, validation} = draft
 const invalidArea = !!params.get('area') && !applied.area
 const invalidFilters = invalidArea || ['time','date','max'].some(key =>
   params.get(key) && params.get(key) !== applied[key])
@@ -39,18 +41,36 @@ const showSponsor = import.meta.env.VITE_SHOW_SPONSOR !== '0' && filtered.length
 const shareURL = new URL(link(applied,current?.id), location.origin).href
 history.replaceState(null,'',shareURL)
 const budget = ref(null)
-const validation = ref('')
+const filters = ref(null)
 const share = ref('')
 const copyFailed = ref(false)
 const results = current ? [current] : filtered
 document.title = (current?.name || (au ? 'Weekend events' : 'Study libraries')) + ' · ' + city + ' | CityTau'
+onBeforeUnmount(() => {
+  const field = document.activeElement
+  if (!filters.value?.contains(field) || !field.name || !document.hasFocus()) return
+  draft.edit = { name:field.name }
+  if (field === budget.value) {
+    draft.edit.range = [field.selectionStart, field.selectionEnd, field.selectionDirection]
+  }
+})
+onMounted(() => {
+  const edit = draft.edit
+  draft.edit = null
+  if (!edit || !document.hasFocus() || document.activeElement !== document.body) return
+  const field = filters.value?.elements.namedItem(edit.name)
+  if (!field) return
+  field.focus()
+  if (edit.range && field === budget.value) field.setSelectionRange(...edit.range)
+})
 function submit() {
-  if (form.max && !searchParams(market,form).has('max')) {
+  const proposed = {...form, max:form.max.trim()}
+  if (proposed.max && !searchParams(market,proposed).has('max')) {
     validation.value = 'Use a non-negative amount with up to two decimal places.'
     budget.value.focus()
     return
   }
-  location.assign(link(form))
+  location.assign(link(proposed))
 }
 function when(item) {
   if (!au) {
@@ -90,17 +110,17 @@ async function copy() {
     <p>{{ au?'6–7 February 2027 · Sydney time':'Monthly library seats · Delhi time' }}</p>
   </section>
   <p class="notice">Guest preview · Fictional listings and prices</p>
-  <form v-if="!current && rows.length" @submit.prevent="submit">
+  <form v-if="!current && rows.length" ref="filters" autocomplete="off" @submit.prevent="submit">
     <label>{{ au?'Suburb':'Locality' }}
-      <select v-model="form.area">
+      <select name="area" v-model="form.area">
         <option value="">All {{ city }}</option>
         <option v-for="area in areas" :key="area">{{ area }}</option>
       </select>
     </label>
-    <label v-if="au">Event date<input type="date" min="0001-01-01" max="9999-12-31" v-model="form.date"></label>
-    <label v-else>Open at<input type="time" v-model="form.time"></label>
+    <label v-if="au">Event date<input name="date" type="date" min="0001-01-01" max="9999-12-31" v-model="form.date"></label>
+    <label v-else>Open at<input name="time" type="time" v-model="form.time"></label>
     <label>{{ au?'Max A$ per person':'Max ₹ per month' }}
-      <input ref="budget" type="text" inputmode="decimal" v-model.trim="form.max" placeholder="Any price"
+      <input ref="budget" name="max" type="text" inputmode="decimal" v-model="form.max" placeholder="Any price"
         :aria-invalid="!!validation" :aria-describedby="validation ? 'amount-error' : undefined"
         @input="validation=''">
     </label>

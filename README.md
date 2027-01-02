@@ -44,6 +44,8 @@ For nonempty results the catalogue sends the remaining time to the first visible
 
 An automatic refresh keeps the correction form, pending submission and any receipt in memory for the same surviving detail. Leaving the page or losing that detail clears the form state. A stale response is withheld and retried once before showing Retry.
 
+An open results page keeps unfinished filter edits in memory across a refresh or retry. Results and copied links use the last applied filters until you select Apply filters. Reset or leaving the page discards the draft.
+
 ## Regional preview pages
 
 The build supplies a Delhi page at `/in` and a Sydney page at `/au`. Their initial titles and descriptions identify the section even before JavaScript runs. The root and unknown nested routes use the generic preview page. The preview keeps indexing disabled on every page. Rebuild before testing regional metadata, as older builds fall back to the generic page.

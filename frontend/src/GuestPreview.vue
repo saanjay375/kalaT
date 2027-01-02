@@ -23,8 +23,25 @@ const {refresh, clear, wake} = catalogueCycle({
     failed.value = false
     if (!rows) document.title = shellTitle
   },
-  fail() { failed.value = true },
+  fail() {
+    cancelFocus()
+    failed.value = true
+  },
 })
+
+// Never use a draft to build links or select results. The canonical list URL
+// includes the market and only the filters the visitor has already applied.
+let draft = null
+function draftFor(listURL, applied) {
+  if (draft?.listURL !== listURL) {
+    draft = { listURL, form:reactive({...applied}), validation:ref(''), edit:null }
+  }
+  return draft
+}
+
+function cancelFocus() {
+  if (draft) draft.edit = null
+}
 
 // The results unmount while refreshing. Keep at most one correction in this
 // document, scoped to the detail that survives the next catalogue check.
@@ -50,6 +67,7 @@ function correctionFor(id) {
 }
 
 function leave() {
+  draft = null
   correction = null
   clear()
 }
@@ -58,7 +76,10 @@ function leave() {
 function restore(event) {
   if (event.persisted) refresh()
 }
+const interruptions = ['pointerdown','keydown','focusin']
 onMounted(() => {
+  for (const event of interruptions) document.addEventListener(event, cancelFocus, true)
+  window.addEventListener('blur', cancelFocus)
   window.addEventListener('pagehide', leave)
   window.addEventListener('pageshow', restore)
   window.addEventListener('focus', wake)
@@ -66,6 +87,8 @@ onMounted(() => {
   refresh()
 })
 onUnmounted(() => {
+  for (const event of interruptions) document.removeEventListener(event, cancelFocus, true)
+  window.removeEventListener('blur', cancelFocus)
   window.removeEventListener('pagehide', leave)
   window.removeEventListener('pageshow', restore)
   window.removeEventListener('focus', wake)
@@ -75,7 +98,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <App v-if="catalogue" :catalogue="catalogue" :correction-for="correctionFor" />
+  <App v-if="catalogue" :catalogue="catalogue" :correction-for="correctionFor" :draft-for="draftFor" />
   <section v-else-if="failed">
     <p role="alert">Couldn’t load listings. Check your connection and retry.</p>
     <button class="primary" @click="refresh">Retry</button>

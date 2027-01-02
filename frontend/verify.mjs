@@ -519,6 +519,71 @@ try {
     await advance()
     await page.getByText(/This example/).waitFor()
     assert.equal(await receipt.count(),0)
+
+    for (const [market,area,other,type,value] of [
+      ['in','Rajinder Nagar','Mukherjee Nagar','time','18:30'],
+      ['au','Parramatta','Blacktown','date','2027-02-07'],
+    ]) {
+      const endpoint = url+'/api/catalogue/'+market
+      const appliedURL = url+'/'+market+'?'+new URLSearchParams({area})
+      const rows = examples.filter(row=>row.market===market)
+      await page.route(endpoint,route=>route.fulfill({headers,json:{items:rows}}))
+      await page.goto(appliedURL)
+      await check(2)
+      const locality = page.locator('form select')
+      const when = page.locator('input[type='+type+']')
+      const amount = page.getByPlaceholder('Any price')
+      await locality.selectOption({label:other})
+      await when.fill(value)
+      await amount.fill('123.45')
+      await amount.evaluate(el=>el.setSelectionRange(1,3))
+      const refreshed = page.waitForResponse(endpoint)
+      await page.clock.fastForward(3600001)
+      await refreshed
+      await check(2)
+      assert.deepEqual(await amount.evaluate(el=>[
+        el.value,document.activeElement===el,el.selectionStart,el.selectionEnd,
+      ]),['123.45',true,1,3])
+      assert.equal(await locality.inputValue(),other)
+      assert.equal(await when.inputValue(),value)
+      assert.deepEqual(await page.locator('article > strong').allTextContents(),[area,area])
+      await verifyShare(appliedURL)
+
+      // A visitor interacting elsewhere during a slow refresh should not
+      // be pulled back into the budget field when results reappear.
+      await amount.focus()
+      let continueLoad
+      const waiting = new Promise(resolve=>{ continueLoad=resolve })
+      await page.route(endpoint,async route=>{
+        await waiting
+        await route.fulfill({headers,json:{items:rows}})
+      },{times:1})
+      try {
+        await page.clock.fastForward(3600001)
+        await page.getByText(/Checking listings/).click()
+      } finally {
+        continueLoad()
+      }
+      await check(2)
+      assert.equal(await amount.evaluate(el=>document.activeElement===el),false)
+      assert.equal(await amount.inputValue(),'123.45')
+      await amount.fill('-1')
+      await page.getByRole('button',{name:'Apply filters'}).click()
+      await page.locator('#amount-error').waitFor()
+      await page.route(endpoint,route=>route.abort(),{times:1})
+      await page.clock.fastForward(3600001)
+      await page.getByRole('button',{name:'Retry'}).click()
+      await check(2)
+      await page.locator('#amount-error').waitFor()
+      assert.equal(await amount.inputValue(),'-1')
+      await verifySponsor(page)
+      await verifyShare(appliedURL)
+      await page.getByRole('link',{name:'Reset',exact:true}).click()
+      await check(6)
+      assert.equal(await amount.inputValue(),'')
+      assert.equal(await locality.inputValue(),'')
+      assert.equal(await when.inputValue(),'')
+    }
     assert.deepEqual(errors,[])
     await page.close()
     console.log('Guest journey passed at',width)
