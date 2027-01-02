@@ -151,6 +151,11 @@ export async function verifyReopen(page,url) {
     assert.equal(await sponsor.count(),0)
     await copy(false,areaList)
 
+    const headingTarget = page.locator('#listing-content')
+    await page.getByRole('link',{name:'Skip to results'}).press('Enter')
+    assert.ok(await headingTarget.evaluate(el=>el===document.activeElement))
+    assert.equal(await headingTarget.getAttribute('aria-describedby'),
+      'page-warning filter-warning listing-warning')
     items = [remaining]
     const refreshed = page.waitForResponse(endpoint)
     await page.clock.fastForward(3600001)
@@ -158,6 +163,7 @@ export async function verifyReopen(page,url) {
     const replacement = page.getByText(remaining.name,{exact:true})
     await replacement.waitFor()
     await checkAbsent(1)
+    assert.ok(await headingTarget.evaluate(el=>el===document.activeElement))
     await unavailable.waitFor()
     await invalid.waitFor()
     await missing.waitFor()

@@ -7,6 +7,7 @@ import ReportCorrection from './ReportCorrection.vue'
 
 defineEmits(['recheck'])
 const outcome = ref(null)
+const skip = ref(null)
 const recheck = ref(null)
 defineExpose({focusOutcome: () => (recheck.value ?? outcome.value)?.focus()})
 const props = defineProps({
@@ -52,6 +53,8 @@ const {unknownPath, invalidFilters, invalid} = props.rememberNotices({
 })
 const showSponsor = import.meta.env.VITE_SHOW_SPONSOR !== '0' && filtered.length > 0 &&
   !current && !invalid && !unknownPath && !invalidFilters
+const warningIds = [unknownPath && 'page-warning', invalidFilters && 'filter-warning',
+  invalid && 'listing-warning'].filter(Boolean).join(' ') || undefined
 const shareURL = new URL(link(applied,current?.id), location.origin).href
 history.replaceState(null,'',shareURL)
 const budget = ref(null)
@@ -62,6 +65,10 @@ const results = current ? [current] : filtered
 document.title = (current?.name || (au ? 'Weekend events' : 'Study libraries')) + ' · ' + city + ' | CityTau'
 onBeforeUnmount(() => {
   const field = document.activeElement
+  if (document.hasFocus() && (field === skip.value || field === outcome.value)) {
+    draft.edit = {target:field === skip.value ? 'skip' : 'heading'}
+    return
+  }
   if (!filters.value?.contains(field) || !field.name || !document.hasFocus()) return
   draft.edit = { name:field.name }
   if (field === budget.value) {
@@ -72,6 +79,10 @@ onMounted(() => {
   const edit = draft.edit
   draft.edit = null
   if (!edit || !document.hasFocus() || document.activeElement !== document.body) return
+  if (edit.target) {
+    (edit.target === 'skip' ? skip.value : outcome.value)?.focus()
+    return
+  }
   const field = filters.value?.elements.namedItem(edit.name)
   if (!field) return
   field.focus()
@@ -107,6 +118,9 @@ async function copy() {
 }
 </script>
 <template>
+  <a ref="skip" class="skip" href="#listing-content" @click.prevent="outcome?.focus()">
+    {{ current ? 'Skip to listing' : 'Skip to results' }}
+  </a>
   <header>
     <a class="logo" :href="'/'+market">
       <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">
@@ -155,21 +169,21 @@ async function copy() {
   </aside>
   <div class="row">
     <a v-if="current" :href="listURL">Back to results</a>
-    <h2 v-else ref="outcome" tabindex="-1">{{ au?'Weekend events':'Study libraries' }} <small>{{ filtered.length }}</small></h2>
+    <h2 v-else ref="outcome" id="listing-content" tabindex="-1" :aria-describedby="warningIds">{{ au?'Weekend events':'Study libraries' }} <small>{{ filtered.length }}</small></h2>
     <button aria-describedby="share-scope" @click="copy">{{ invalid ? 'Copy results link' : 'Copy link' }}</button>
   </div>
   <p id="share-scope" v-if="current">Links show your selected listing and applied filters, including any budget.</p>
   <p id="share-scope" v-else>Results links include your applied filters, including any budget. They contain no individual listing.</p>
   <p role="status">{{ share }}</p>
   <input v-if="copyFailed" aria-label="Preview link" readonly :value="shareURL" @focus="$event.target.select()">
-  <p v-if="unknownPath">Page unavailable. Showing the {{ city }} guide.</p>
-  <p v-if="invalidFilters">Some filters in this link were invalid and have been cleared.</p>
-  <p v-if="invalid">This example isn’t in your results. It may no longer be available.</p>
+  <p v-if="unknownPath" id="page-warning">Page unavailable. Showing the {{ city }} guide.</p>
+  <p v-if="invalidFilters" id="filter-warning">Some filters in this link were invalid and have been cleared.</p>
+  <p v-if="invalid" id="listing-warning">This example isn’t in your results. It may no longer be available.</p>
   <p v-if="!current && applied.max">Listings with unknown prices are excluded.</p>
   <div class="grid" :class="{detail:current}">
     <article v-for="item in results" :key="item.id">
       <strong>{{ item.area }}</strong>
-      <h2 v-if="current" :ref="el => outcome = el" tabindex="-1">{{ item.name }}</h2>
+      <h2 v-if="current" :ref="el => outcome = el" id="listing-content" tabindex="-1" :aria-describedby="warningIds">{{ item.name }}</h2>
       <h3 v-else><a :href="link(applied,item.id)">{{ item.name }}</a></h3>
       <p>{{ when(item) }}</p>
       <p v-if="item.summary">{{ item.summary }}</p>
@@ -206,6 +220,19 @@ async function copy() {
 </template>
 
 <style scoped>
+.skip {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  transform: translateY(calc(-100% - 20px));
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #fff6e8;
+  color: #683914;
+}
+.skip:focus { transform: none; }
+.skip:focus, #listing-content:focus { outline: 3px solid #1955ca; outline-offset: 3px; }
 article > p { overflow-wrap: anywhere; }
 #share-scope { font-size: 14px; }
 .alternatives {
