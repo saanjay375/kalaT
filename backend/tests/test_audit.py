@@ -105,6 +105,20 @@ def test_byte_source_is_invalid_but_still_blocks_duplicates(row):
         )
 
 
+@pytest.mark.parametrize("selector", ["\ufe0f", "\U000e0100"])
+@pytest.mark.parametrize(
+    ("row", "field"),
+    [(LIB, "name"), (LIB, "locality"), (EVENT, "name"), (EVENT, "locality"), (EVENT, "venue")],
+)
+def test_variation_selectors_do_not_hide_identity_conflicts(row, field, selector):
+    text = row[field]
+    duplicate = row | {"id": "other-2", field: text[:1] + selector + text[1:]}
+    reviews = {row["id"]: reviewed(row)}
+    expected = Audit((), (Issue(1, "duplicate or conflict"), Issue(2, "duplicate or conflict")))
+    assert audit([row, duplicate], reviews) == expected
+    assert audit([duplicate, row], reviews) == expected
+
+
 def test_unreviewed_conflicts_still_block_reviewed_copies():
     cancellation = EVENT | dict(id="au-2", status="cancelled")
     del cancellation["starts"]

@@ -138,12 +138,22 @@ class EventIdentity(Identity):
 
 def key(item: Identity) -> tuple:
     def clean(value: str) -> str:
-        visible_text = "".join(c for c in value if category(c) != "Cf")
+        # Variation selectors can change presentation without changing the label.
+        # Compare without them, preserving the submitted text for review.
+        visible_text = "".join(
+            c
+            for c in value
+            if category(c) != "Cf"
+            and not ("\ufe00" <= c <= "\ufe0f" or "\U000e0100" <= c <= "\U000e01ef")
+        )
         return " ".join(normalize("NFKC", visible_text).casefold().split())
 
     area = clean(item.locality)
     if item.market == "in":
-        area = {
+        aliases = {
+            "rajinder nagar": "rajinder nagar",
+            "old rajinder nagar": "old rajinder nagar",
+            "mukherjee nagar": "mukherjee nagar",
             "rajendra nagar": "rajinder nagar",
             "old rajendra nagar": "old rajinder nagar",
             "orn": "old rajinder nagar",
@@ -151,7 +161,9 @@ def key(item: Identity) -> tuple:
             "old rajender nagar": "old rajinder nagar",
             "mukerjee nagar": "mukherjee nagar",
             "mukherji nagar": "mukherjee nagar",
-        }.get(area, area)
+        }
+        # Only recognise separators in known locality labels, never venue names.
+        area = aliases.get(area.replace("-", " "), area)
     base = (item.market, area, clean(item.name))
     if isinstance(item, EventIdentity):
         return (*base, clean(item.venue), item.starts.astimezone(UTC))
@@ -176,7 +188,7 @@ def screen(rows: Iterable[object], *, now: datetime, max_age: timedelta):
             issues.append(Issue(row, "invalid or incomplete"))
             continue
         identifier = raw.get("id")
-        if isinstance(identifier, bytes):
+        if isinstance(identifier, bytes | bytearray):
             identifier = identifier.decode("utf8", errors="replace")
         if isinstance(identifier, str):
             ids[identifier.strip()] += 1

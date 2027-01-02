@@ -118,6 +118,43 @@ def test_invalid_duplicate_suppresses_same_id():
     assert not run(LIB, {"id": "in-1"})[0]
 
 
+@pytest.mark.parametrize("row", [LIB, EVENT])
+def test_invalid_bytearray_id_suppresses_same_id_in_either_order(row):
+    other = row | dict(id=bytearray(row["id"], "utf8"), name="Different Hall")
+    invalid = "invalid or incomplete"
+    conflict = "duplicate or conflict"
+    assert run(row, other) == ([], [Issue(1, conflict), Issue(2, invalid)])
+    assert run(other, row) == ([], [Issue(1, invalid), Issue(2, conflict)])
+
+
+@pytest.mark.parametrize(
+    ("area", "alias"),
+    [
+        ("Rajinder Nagar", "Rajinder-Nagar"),
+        ("Rajinder Nagar", "RAJENDRA-NAGAR"),
+        ("ORN", "Old-Rajender-Nagar"),
+        ("Mukherjee Nagar", "Mukherjee-Nagar"),
+        ("Mukherjee Nagar", "Mukherji-Nagar"),
+    ],
+)
+def test_known_hyphenated_delhi_aliases_conflict_in_either_order(area, alias):
+    original = LIB | dict(locality=area)
+    other = LIB | dict(id="in-2", locality=alias)
+    for pair in ((original, other), (other, original)):
+        assert run(*pair) == ([], [Issue(i, "duplicate or conflict") for i in (1, 2)])
+
+
+def test_unknown_localities_and_venue_punctuation_stay_distinct():
+    accepted, issues = run(
+        LIB | dict(locality="Example Nagar"),
+        LIB | dict(id="in-2", locality="Example-Nagar"),
+        EVENT,
+        EVENT | dict(id="au-2", venue="Example-Park"),
+    )
+    assert not issues
+    assert [item.id for item in accepted] == ["in-1", "in-2", "au-1", "au-2"]
+
+
 def test_cutoffs():
     assert not run(EVENT, now=datetime.fromisoformat(EVENT["ends"]))[0]
     assert not run(LIB, now=datetime.fromisoformat(LIB["checked"]) + AGE)[0]
