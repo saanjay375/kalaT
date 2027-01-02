@@ -63,6 +63,15 @@ class CorrectionStore:
                     UNIQUE (listing_id, category)
                 )
             """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS handoff_events (
+                    report_id TEXT NOT NULL,
+                    kind TEXT NOT NULL CHECK (kind IN ('assigned', 'confirmed')),
+                    operator TEXT NOT NULL,
+                    utc_iso TEXT NOT NULL,
+                    PRIMARY KEY (report_id, kind)
+                )
+            """)
 
     def visible_ids(self, *, now: datetime) -> list[str]:
         """Re-evaluate both deadlines and confirmed disputes on every request."""
@@ -105,11 +114,75 @@ class CorrectionStore:
                 (listing_id, category),
             ).fetchone()[0]
 
-    def confirm_dispute(self, report_id: str) -> None:
-        """Trusted moderation only. Never expose this as a guest operation."""
+    @staticmethod
+    def _receipt(db: sqlite3.Connection, report_id: str) -> tuple[str, int]:
+        if not isinstance(report_id, str):
+            raise LookupError("Unknown report")
+        row = db.execute(
+            "SELECT reported_utc, confirmed FROM corrections WHERE report_id = ?", (report_id,)
+        ).fetchone()
+        if row is None:
+            raise LookupError("Unknown report")
+        return row
+
+    @staticmethod
+    def _events(db: sqlite3.Connection, report_id: str) -> list[tuple[str, str, str]]:
+        return db.execute(
+            """SELECT kind, operator, utc_iso FROM handoff_events
+               WHERE report_id = ? ORDER BY CASE kind WHEN 'assigned' THEN 1 ELSE 2 END""",
+            (report_id,),
+        ).fetchall()
+
+    def history(self, report_id: str) -> list[tuple[str, str, str]]:
+        """Private handoff events only. Legacy confirmations have no recorded operator."""
+        with closing(sqlite3.connect(self._uri, uri=True)) as db:
+            self._receipt(db, report_id)
+            return self._events(db, report_id)
+
+    def assign(self, report_id: str, operator: str, *, now: datetime) -> None:
+        """Assign a pending report once. The trusted caller supplies a reviewer alias."""
+        self._handoff(report_id, operator, now, "assigned")
+
+    def resolve(self, report_id: str, operator: str, *, now: datetime) -> None:
+        """Confirm a dispute and record the assignee's decision in one transaction."""
+        self._handoff(report_id, operator, now, "confirmed")
+
+    def _handoff(self, report_id: str, operator: str, now: datetime, kind: str) -> None:
+        if not isinstance(operator, str) or not re.fullmatch(r"reviewer-[1-9][0-9]{0,3}", operator):
+            raise ValueError("Invalid reviewer alias")
+        instant = _utc(now)
         with closing(sqlite3.connect(self._uri, uri=True)) as db, db:
-            result = db.execute(
-                "UPDATE corrections SET confirmed = 1 WHERE report_id = ?", (report_id,)
+            db.execute("BEGIN IMMEDIATE")
+            reported, confirmed = self._receipt(db, report_id)
+            events = self._events(db, report_id)
+            if instant < _cutoff(events[-1][2] if events else reported):
+                raise ValueError("Handoff time precedes the previous action")
+            if events and events[0][1] != operator:
+                raise RuntimeError("Report belongs to another reviewer")
+            if kind == "assigned":
+                if confirmed:
+                    raise RuntimeError("Report already confirmed")
+                if events:
+                    return
+            else:
+                if not events:
+                    raise RuntimeError("Assignment required")
+                if confirmed:
+                    return
+                db.execute("UPDATE corrections SET confirmed = 1 WHERE report_id = ?", (report_id,))
+            db.execute(
+                """INSERT INTO handoff_events (report_id, kind, operator, utc_iso)
+                   VALUES (?, ?, ?, ?)""",
+                (report_id, kind, operator, instant.isoformat()),
             )
-            if result.rowcount != 1:
-                raise LookupError("Unknown report")
+
+    def confirm_dispute(self, report_id: str) -> None:
+        """Legacy trusted confirmation only. Assigned reports must go through resolve."""
+        with closing(sqlite3.connect(self._uri, uri=True)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            _, confirmed = self._receipt(db, report_id)
+            if confirmed:
+                return
+            if self._events(db, report_id):
+                raise RuntimeError("Assigned report requires its reviewer")
+            db.execute("UPDATE corrections SET confirmed = 1 WHERE report_id = ?", (report_id,))
