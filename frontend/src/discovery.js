@@ -90,11 +90,24 @@ export function searchParams(market, filters) {
 }
 
 function openAt(open, close, time) {
-  if (![open, close, time].every((value) => clock.test(value))) return false;
+  if (![open, close, time].every((value) => typeof value === "string" && clock.test(value))) return false;
   if (open === close) return true;
   return open < close
     ? open <= time && time < close
     : time >= open || time < close;
+}
+
+// Recurring Delhi venue hours, measured from the applied local clock.
+export function closingNote({ market, open, close }, time) {
+  if (market !== "in" || open === close || !openAt(open, close, time)) return "";
+  const minutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+  const left = (minutes(close) - minutes(time) + 1440) % 1440;
+  const hours = Math.floor(left / 60);
+  const rest = left % 60;
+  const parts = [];
+  if (hours) parts.push(hours + (hours === 1 ? " hour" : " hours"));
+  if (rest) parts.push(rest + (rest === 1 ? " minute" : " minutes"));
+  return "From " + time + " · " + parts.join(" ") + " until closing";
 }
 
 // Only compare amounts in the billing unit shown by the market's budget filter.

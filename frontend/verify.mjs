@@ -395,6 +395,43 @@ try {
         withoutArea.map(key=>base+filters+'&id='+key))
       await verifyShare(base+filters)
     }
+    {
+      const overnight = url+'/in?time=01%3A59'
+      const detail = overnight+'&id=in-04'
+      const remaining = page.locator('article .until-close')
+      const always = page.getByText('Venue hours · Open 24 hours',{exact:true})
+      async function verifyClosing() {
+        assert.equal(await remaining.count(),1)
+        assert.equal(await remaining.innerText(),'From 01:59 · 1 minute until closing')
+        assert.ok(await remaining.isVisible())
+      }
+      await page.goto(overnight)
+      await check(3)
+      await verifySummaries(['in-01','in-04','in-05'])
+      assert.equal(await always.count(),2)
+      const night = page.locator('article h3 a[href$="&id=in-04"]')
+      assert.equal(await night.evaluate(a=>a.href),detail)
+      assert.ok(await page.locator('article:has(h3 a[href$="&id=in-04"]) .until-close').isVisible())
+      await verifyClosing()
+      await night.click()
+      await check(1)
+      await verifySummaries(['in-04'])
+      await verifyClosing()
+      await verifyShare(detail)
+      const back = page.getByRole('link',{name:'Back to results'})
+      assert.equal(await back.evaluate(a=>a.href),overnight)
+      await back.click()
+      await check(3)
+      await page.locator('input[name=time]').fill('02:00')
+      await verifyClosing()
+      await verifyShare(overnight)
+      await page.getByRole('button',{name:'Apply filters'}).click()
+      await check(2)
+      await verifySummaries(['in-01','in-05'])
+      assert.equal(await always.count(),2)
+      assert.equal(await remaining.count(),0)
+      await verifyShare(url+'/in?time=02%3A00')
+    }
     await page.goto(url+'/in?area=ORN&max=-1')
     await page.getByText(/Some filters/).waitFor()
     await check(2)
