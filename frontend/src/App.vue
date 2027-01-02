@@ -1,0 +1,130 @@
+<script setup>
+import {reactive, ref} from 'vue'
+import {readFilters, searchParams, matches} from './discovery.js'
+import {examples} from './examples.js'
+
+const path = location.pathname.replace(/\/$/, '')
+const unknownPath = !['','/in','/au'].includes(path)
+const au = path === '/au' || path.startsWith('/au/')
+const market = au ? 'au' : 'in'
+const city = au ? 'Sydney' : 'Delhi'
+const rows = examples.filter(item => item.market === market)
+const areas = [...new Set(rows.map(item => item.area))].sort()
+const params = new URLSearchParams(location.search)
+const applied = readFilters(market, params)
+if (!areas.includes(applied.area)) applied.area = ''
+const form = reactive({...applied})
+const filtered = rows.filter(item => matches(item, applied))
+const current = filtered.find(item => item.id === params.get('id'))
+const invalid = params.has('id') && !current
+const link = (filters, id) => {
+  const query = searchParams(market, filters)
+  if (id) query.set('id', id)
+  return '/' + market + (query.size ? '?' + query : '')
+}
+const listURL = link(applied)
+const invalidFilters = ['time','date','area','max'].some(key =>
+  params.get(key) && params.get(key) !== applied[key])
+history.replaceState(null,'',link(applied,current?.id))
+const budget = ref(null)
+const validation = ref('')
+const share = ref('')
+const results = current ? [current] : filtered
+document.title = (current?.name || (au ? 'Weekend events' : 'Study libraries')) + ' · ' + city + ' | CityTau'
+function submit() {
+  if (form.max && !searchParams(market,form).has('max')) {
+    validation.value = 'Use a non-negative amount with up to two decimal places.'
+    budget.value.focus()
+    return
+  }
+  location.assign(link(form))
+}
+function cost(value) {
+  if (value === null) return 'Price unknown'
+  if (!value) return 'Free'
+  return (au ? 'A$' : '₹') + (value / 100).toLocaleString(au?'en-AU':'en-IN',
+      {minimumFractionDigits: value % 100 ? 2 : 0}) + (au?' / person':' / month')
+}
+function when(item) {
+  if (!au) {
+    if (item.open === item.close) return 'Open 24 hours'
+    return item.open + ' – ' + item.close + (item.close < item.open ? ' next day' : '')
+  }
+  const day = new Date(item.starts).toLocaleDateString('en-AU',
+    {weekday:'short',day:'numeric',month:'short',timeZone:'Australia/Sydney'})
+  return day + ' · ' + item.starts.slice(11,16) + ' – ' + item.ends.slice(11,16)
+}
+async function copy() {
+  try {
+    await navigator.clipboard.writeText(location.href)
+    share.value = 'Link copied for this preview.'
+  } catch {
+    share.value = 'Copy the address from your browser to save this view.'
+  }
+}
+</script>
+<template>
+  <header>
+    <a class="logo" :href="'/'+market">
+      <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">
+        <path d="M12 22Q3 14 4 9A8 8 0 1 1 20 9Q21 14 12 22Z"/><circle cx="12" cy="9" r="3"/>
+      </svg>CityTau
+    </a>
+    <nav aria-label="City">
+      <a href="/in" :aria-current="!au?'page':null">Delhi</a>
+      <a href="/au" :aria-current="au?'page':null">Sydney</a>
+    </nav>
+  </header>
+  <section class="hero" :class="{sydney:au}">
+    <strong>{{ city }} &nbsp; / &nbsp; {{ au?'Weekend guide':'Student guide' }}</strong>
+    <h1>{{ au?'Your weekend, sorted.':'Find a study spot that fits.' }}</h1>
+    <p>{{ au?'6–7 February 2027 · Sydney time':'Monthly library seats · Delhi time' }}</p>
+  </section>
+  <p class="notice">Guest preview · Fictional listings and prices</p>
+  <form v-if="!current" @submit.prevent="submit">
+    <label>{{ au?'Suburb':'Locality' }}
+      <select v-model="form.area">
+        <option value="">All {{ city }}</option>
+        <option v-for="area in areas" :key="area">{{ area }}</option>
+      </select>
+    </label>
+    <label v-if="au">Event date<input type="date" min="0001-01-01" max="9999-12-31" v-model="form.date"></label>
+    <label v-else>Open at<input type="time" v-model="form.time"></label>
+    <label>{{ au?'Max A$ per person':'Max ₹ per month' }}
+      <input ref="budget" type="text" inputmode="decimal" v-model.trim="form.max" placeholder="Any price"
+        :aria-invalid="!!validation" :aria-describedby="validation ? 'amount-error' : undefined"
+        @input="validation=''">
+    </label>
+    <button class="primary">Apply filters</button>
+    <a :href="'/'+market">Reset</a>
+    <span v-if="validation" id="amount-error" role="alert">{{ validation }}</span>
+  </form>
+  <div class="row">
+    <a v-if="current" :href="listURL">Back to results</a>
+    <h2 v-else>{{ au?'Weekend events':'Study libraries' }} <small>{{ filtered.length }}</small></h2>
+    <button @click="copy">Copy link</button>
+  </div>
+  <p role="status">{{ share }}</p>
+  <p v-if="unknownPath">Page unavailable. Showing the {{ city }} guide.</p>
+  <p v-if="invalidFilters">Some filters in this link were invalid and have been cleared.</p>
+  <p v-if="invalid">This example isn’t in your results. Choose another below.</p>
+  <p v-if="!current && applied.max">Listings with unknown prices are excluded.</p>
+  <div class="grid" :class="{detail:current}">
+    <article v-for="item in results" :key="item.id">
+      <strong>{{ item.area }}</strong>
+      <h2 v-if="current">{{ item.name }}</h2>
+      <h3 v-else><a :href="link(applied,item.id)">{{ item.name }}</a></h3>
+      <p>{{ when(item) }}</p>
+      <p v-if="current">{{ item.summary }}</p>
+      <div class="features"><span v-for="feature in item.features" :key="feature">{{ feature }}</span></div>
+      <b>{{ cost(item.priceMinor) }}</b>
+      <p v-if="current">Source: fictional example. No verified contact, address or booking is available.</p>
+    </article>
+  </div>
+  <section class="empty" v-if="!filtered.length">
+    <h3>No matches in this sample</h3>
+    <p>Try a different {{ au?'date or suburb':'time or locality' }}, or increase your budget.</p>
+    <a :href="'/'+market">Show all {{ city }} examples</a>
+  </section>
+  <footer>CityTau · Local preview only</footer>
+</template>
