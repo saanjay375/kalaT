@@ -77,6 +77,8 @@ Result cards show the same short description as the detail page. You can compare
 
 An open results page keeps unfinished filter edits in memory across a refresh or retry. Results and copied links use the last applied filters until you select Apply filters. Reset or leaving the page discards the draft.
 
+If a price limit leaves no results, the preview offers the lowest known price that satisfies all other applied filters. Choosing the suggested limit keeps those filters. The preview never changes the budget automatically. It skips unknown prices and recalculates the suggestion when the catalogue changes.
+
 Enter a plain budget or paste the amount from a card, such as `₹1,250` in Delhi or `A$12.50` in Sydney. Omit the billing unit. The form checks local currency symbols and comma grouping. Applied and shared links use plain amounts such as `max=1250` or `max=12.50`.
 
 ## Regional preview pages

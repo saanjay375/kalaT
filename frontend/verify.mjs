@@ -437,19 +437,35 @@ try {
     await check(2)
     await verifySponsor(page)
     await verifyShare(url+'/in?area=Old+Rajinder+Nagar')
+    async function verifyBudgetOption(cost,path,id) {
+      const current = page.url()
+      const option = page.locator('.budget-option').getByRole('link',{name:'Set limit to '+cost,exact:true})
+      assert.equal(await option.getAttribute('href'),path)
+      await page.getByPlaceholder('Any price').fill('9999')
+      await page.locator('select[name=area]').selectOption('')
+      await page.locator('input[type=time],input[type=date]').fill(id.startsWith('in')?'12:00':'2027-02-07')
+      await verifyShare(current)
+      assert.equal(await option.getAttribute('href'),path)
+      await option.click()
+      await check(1)
+      await verifySummaries([id])
+      await verifyShare(url+path)
+      assert.equal(await page.locator('.budget-option').count(),0)
+    }
     await page.goto(url+'/in?area=ORN&max=0')
     await page.getByText('No matches in this sample').waitFor()
     await check(0)
     await verifySponsor(page)
-    for (const [query,choices,expected] of [
+    await verifyBudgetOption('₹1,250 / month','/in?area=Old+Rajinder+Nagar&max=1250','in-02')
+    for (const [query,choices,expected,budget] of [
       ['/in?area=Rajinder+Nagar&max=1000&time=01%3A00',[
         ['No price limit',1,'/in?area=Rajinder+Nagar&time=01%3A00'],
-      ],'in-04'],
+      ],'in-04',['₹1,100 / month','/in?area=Rajinder+Nagar&max=1100&time=01%3A00','in-04']],
       ['/au?area=Harris+Park&max=0&date=2027-02-06',[
         ['Any date',1,'/au?area=Harris+Park&max=0'],
         ['Any suburb',2,'/au?max=0&date=2027-02-06'],
         ['No price limit',1,'/au?area=Harris+Park&date=2027-02-06'],
-      ],'au-06'],
+      ],'au-06',['A$12.50 / person','/au?area=Harris+Park&max=12.50&date=2027-02-06','au-02']],
     ]) {
       await page.goto(url+query)
       await page.getByText('No matches in this sample').waitFor()
@@ -475,10 +491,12 @@ try {
       await page.getByText('No matches in this sample').waitFor()
       await verifyIndexing(page)
       assert.equal(page.url(),url+query)
+      await verifyBudgetOption(...budget)
     }
     await page.goto(url+'/in?max=0')
     await page.getByText('No matches in this sample').waitFor()
     assert.equal(await page.locator('.alternatives a').count(),0)
+    await verifyBudgetOption('₹1,100 / month','/in?max=1100','in-04')
     await page.goto(url+'/in?area=Bad&max=-1&id=missing&notes=ignored#private')
     await page.getByText(/Some filters/).waitFor()
     await page.getByText(/This example isn/).waitFor()

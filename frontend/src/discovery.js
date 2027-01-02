@@ -120,16 +120,21 @@ export function validBilling(item) {
   return supported && (priceMinor === null || (Number.isSafeInteger(priceMinor) && priceMinor >= 0));
 }
 
+function priceParts(priceMinor) {
+  // Split before dividing so floating-point rounding cannot change the final cent.
+  const remainder = priceMinor % 100;
+  const whole = (priceMinor - remainder) / 100;
+  const fraction = remainder ? "." + String(remainder).padStart(2, "0") : "";
+  return { whole, fraction };
+}
+
 export function formatCost(item) {
   if (!validBilling(item)) throw new TypeError("Unsupported billing");
   const { priceMinor, unit, market } = item;
   if (priceMinor === null) return "Price unknown";
   if (priceMinor === 0) return "Free";
-  // Split before dividing so floating-point rounding cannot change the final cent.
-  const remainder = priceMinor % 100;
-  const whole = (priceMinor - remainder) / 100;
+  const { whole, fraction } = priceParts(priceMinor);
   const digits = whole.toLocaleString(market === "in" ? "en-IN" : "en-AU");
-  const fraction = remainder ? "." + String(remainder).padStart(2, "0") : "";
   return (market === "in" ? "₹" : "A$") + digits + fraction + " / " + unit;
 }
 
@@ -148,6 +153,22 @@ export function matches(item, { area = "", max = "", time = "", date = "" }) {
     return !date || (validDate(date) && item.starts?.startsWith(date + "T") === true);
   }
   return false;
+}
+
+export function lowestPriceOption(market, rows, applied) {
+  const limit = priceLimit(applied.max);
+  if (limit === null) return null;
+  const filters = { ...applied, max: "" };
+  let cheapest = null;
+  for (const row of rows) {
+    if (row?.market !== market || !matches(row, filters) || row.priceMinor === null) continue;
+    if (row.priceMinor <= limit) return null;
+    if (!cheapest || row.priceMinor < cheapest.priceMinor) cheapest = row;
+  }
+  if (!cheapest) return null;
+  const { whole, fraction } = priceParts(cheapest.priceMinor);
+  filters.max = String(whole) + fraction;
+  return { label: formatCost(cheapest), filters };
 }
 
 // Use only visible rows. The existing reset link handles clearing the last filter.
