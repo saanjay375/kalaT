@@ -146,3 +146,41 @@ test('sponsor events require consent at first view and cannot replay after withd
     assert.deepEqual(r.events(), [])
   }
 })
+
+test('consent in a Delhi detail document does not authorise a Sydney list', () => {
+  const delhi = createRecorder(origin)
+  const sydney = createRecorder(origin)
+  delhi.consent(true)
+  delhi.view(screen)
+  sydney.view({...list, path:'/au'})
+  sydney.sponsor()
+  delhi.directions()
+  assert.deepEqual(sydney.events(), [])
+  assert.deepEqual(delhi.events(), [view, click])
+})
+
+test('interleaved market documents keep actions and withdrawal independent', () => {
+  const delhi = createRecorder(origin)
+  const sydney = createRecorder(origin)
+  const auList = {...list, path:'/au'}
+  const auView = {...view, market:'au'}
+  const auSponsor = {...paid, market:'au'}
+  delhi.consent(true)
+  sydney.consent(true)
+  delhi.view(screen)
+  sydney.view(auList)
+  delhi.sponsor()
+  sydney.directions()
+  delhi.directions()
+  sydney.sponsor()
+  assert.deepEqual(delhi.events(), [view, click])
+  assert.deepEqual(sydney.events(), [auView, auSponsor])
+
+  delhi.consent(false)
+  sydney.sponsor()
+  delhi.view(screen)
+  sydney.view(auList)
+  delhi.directions()
+  assert.deepEqual(delhi.events(), [])
+  assert.deepEqual(sydney.events(), [auView, auSponsor, auSponsor])
+})
