@@ -3,11 +3,13 @@ import json
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
+from unittest.mock import Mock
 from uuid import UUID
 
 import httpx
 import pytest
 
+import preview
 from corrections import CorrectionStore
 from preview import create_app
 
@@ -52,6 +54,10 @@ def start_preview(dist, database):
         async with httpx.AsyncClient(transport=transport, base_url=ORIGIN) as session:
             response = await session.request(method, path, **kwargs)
             assert response.headers["cache-control"] == "no-store"
+            assert response.headers["referrer-policy"] == "no-referrer"
+            assert response.headers["x-frame-options"] == "DENY"
+            assert response.headers["x-content-type-options"] == "nosniff"
+            assert "set-cookie" not in response.headers
             return response
 
     def request(method, path="/api/reports", *, now=NOW, **kwargs):
@@ -119,7 +125,7 @@ def test_local_only(local_request):
     assert local_request("POST", headers=HEADERS, data=REPORT).status_code == 415
 
 
-def test_invalid_data_not_echoed(local_request):
+def test_invalid_data_not_echoed_or_stored(local_request, database):
     for body in [
         dict(REPORT, notes="private"),
         dict(REPORT, category="private"),
@@ -128,7 +134,48 @@ def test_invalid_data_not_echoed(local_request):
     ]:
         result = local_request("POST", headers=HEADERS, json=body)
         assert result.status_code == 422
-        assert "private" not in result.text
+        assert result.json() == {"detail": "Invalid report"}
+    with closing(sqlite3.connect(database)) as db:
+        assert db.execute("SELECT count(*) FROM corrections").fetchone() == (0,)
+
+
+def test_launcher_disables_access_logging(monkeypatch):
+    app = Mock()
+    run = Mock()
+    monkeypatch.setattr(preview, "create_app", lambda build, database: app)
+    monkeypatch.setattr(preview.uvicorn, "run", run)
+    preview.main()
+    run.assert_called_once()
+    assert run.call_args.args == (app,)
+    assert run.call_args.kwargs["host"] == "127.0.0.1"
+    assert run.call_args.kwargs["proxy_headers"] is False
+    assert run.call_args.kwargs["access_log"] is False
+
+
+def test_report_keeps_only_required_fields(local_request, database):
+    response = local_request("POST", headers=HEADERS, json=REPORT)
+    assert response.status_code == 200
+    receipt = response.json()["reference"]
+    with closing(sqlite3.connect(database)) as db:
+        db.row_factory = sqlite3.Row
+        rows = db.execute("SELECT * FROM corrections").fetchall()
+        assert [dict(row) for row in rows] == [
+            {
+                "report_id": receipt,
+                "listing_id": REPORT["listing_id"],
+                "category": REPORT["category"],
+                "reported_utc": NOW.isoformat(),
+                "confirmed": 0,
+            }
+        ]
+
+
+def test_storage_diagnostic_not_returned(local_request, monkeypatch):
+    error = sqlite3.OperationalError("private storage diagnostic")
+    monkeypatch.setattr(CorrectionStore, "report", Mock(side_effect=error))
+    response = local_request("POST", headers=HEADERS, json=REPORT)
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Catalogue unavailable"}
 
 
 @pytest.mark.parametrize("disabled,active", [("au", "in"), ("in", "au")])
