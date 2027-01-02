@@ -74,6 +74,9 @@ class CorrectionStore:
             """)
 
     def visible_ids(self, *, now: datetime) -> list[str]:
+        return list(self.visible_cutoffs(now=now))
+
+    def visible_cutoffs(self, *, now: datetime) -> dict[str, datetime]:
         """Re-evaluate both deadlines and confirmed disputes on every request."""
         instant = _utc(now)
         with closing(sqlite3.connect(self._uri, uri=True)) as db:
@@ -83,7 +86,9 @@ class CorrectionStore:
                     "SELECT DISTINCT listing_id FROM corrections WHERE confirmed = 1"
                 )
             }
-        return [key for key, end in self._cutoffs.items() if instant < end and key not in hidden]
+        return {
+            key: end for key, end in self._cutoffs.items() if instant < end and key not in hidden
+        }
 
     def report(self, listing_id: str, category: str, *, now: datetime) -> str:
         """Return the same receipt for repeated reports of one issue."""
