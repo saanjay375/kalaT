@@ -56,6 +56,8 @@ The build supplies a Delhi page at `/in` and a Sydney page at `/au`. Their initi
 
 The area filter accepts differences in case and spacing within the selected market. Delhi also recognises the catalogue's spelling variants and ORN for Old Rajinder Nagar. Rajinder Nagar stays separate. Shared links use the catalogue name. A recognised area with no available matches keeps its filter. An unknown area clears the locality filter with a warning.
 
+Links can also use a single hyphen between words in an area name, such as `/au?area=harris-park` or `/in?area=old-rajinder-nagar`. An exact catalogue name takes precedence. Copied links retain the standard spelling and other applied filters.
+
 ## When filters return no matches
 
 If removing one filter would reveal current listings, the empty results page offers that change with the matching count. Each link keeps the other applied filters. Removing the price limit can reveal unknown fees. The visitor chooses whether to change filters. When clearing the only filter would show the whole market, the existing show-all link handles that case.

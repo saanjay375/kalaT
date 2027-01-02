@@ -258,6 +258,28 @@ try {
       assert.equal(await page.getByText(/Some filters/).count(),0)
       await verifyShare(url+canonical)
     }
+    for (const [market,slug,area,filters,id,withoutArea] of [
+      ['in','old-rajinder-nagar','Old Rajinder Nagar','max=1250&time=21%3A00','in-02',['in-02','in-04']],
+      ['au','Harris-Park','Harris Park','max=12.50&date=2027-02-06','au-02',['au-01','au-02','au-03']],
+    ]) {
+      const base = url+'/'+market+'?'
+      const canonical = base+new URLSearchParams({area})+'&'+filters
+      await page.goto(base+'area='+slug+'&'+filters)
+      await check(1)
+      assert.equal(await page.getByText(/Some filters/).count(),0)
+      assert.equal(await page.locator('select[name=area]').inputValue(),area)
+      assert.equal(await page.locator('article h3 a').evaluate(a=>a.href),canonical+'&id='+id)
+      await verifyShare(canonical)
+
+      // A broken separator clears only the area and retains the other constraints.
+      await page.goto(base+'area='+slug.replace('-','--')+'&'+filters)
+      await page.getByText(/Some filters/).waitFor()
+      await check(withoutArea.length)
+      assert.equal(await page.locator('select[name=area]').inputValue(),'')
+      assert.deepEqual(await page.locator('article h3 a').evaluateAll(links=>links.map(a=>a.href)),
+        withoutArea.map(key=>base+filters+'&id='+key))
+      await verifyShare(base+filters)
+    }
     await page.goto(url+'/in?area=ORN&max=-1')
     await page.getByText(/Some filters/).waitFor()
     await check(2)

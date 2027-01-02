@@ -36,8 +36,16 @@ export function resolveArea(market, value, areas) {
   }
   const key = areaKey(value);
   if (!key) return "";
-  const target = market === "in" ? delhiAliases.get(key) ?? key : key;
-  return areas.find(area => typeof area === "string" && areaKey(area) === target) ?? "";
+  const find = target => areas.find(area => typeof area === "string" && areaKey(area) === target);
+  const exact = find(key);
+  if (exact) return exact;
+  // Expand ASCII separators before NFKC can fold other punctuation into a hyphen.
+  const expanded = areaKey(value.replace(/(\p{L})-(?=\p{L})/gu, "$1 "));
+  if (expanded.includes("-")) return "";
+  const label = expanded !== key && find(expanded);
+  if (label) return label;
+  const alias = market === "in" && delhiAliases.get(expanded);
+  return alias ? find(alias) ?? "" : "";
 }
 
 export function readFilters(market, params) {

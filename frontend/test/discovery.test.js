@@ -172,6 +172,34 @@ test("Delhi aliases match catalogue spellings and keep Old Rajinder Nagar distin
   assert.equal(resolveArea("in", "Rajendra Nagar", ["Old Rajinder Nagar"]), "");
 });
 
+test("shared locality slugs resolve to exact market labels and canonical links", () => {
+  for (const [market, areas, slug, label] of [
+    ["in", delhi, "old-rajinder-nagar", "Old Rajinder Nagar"],
+    ["in", delhi, "Old-Rajender-Nagar", "Old Rajinder Nagar"],
+    ["in", delhi, "rajendra-nagar", "Rajinder Nagar"],
+    ["in", delhi, "Mukherji-Nagar", "Mukherjee Nagar"],
+    ["au", sydney, " Harris-Park ", "Harris Park"],
+  ]) {
+    const area = resolveArea(market, slug, areas);
+    assert.equal(area, label);
+    assert.equal(searchParams(market, { area }).get("area"), label);
+  }
+  assert.equal(resolveArea("au", "harris-park", [...sydney, "Harris-Park"]), "Harris-Park");
+  assert.equal(resolveArea("in", "rajendra-nagar", [...delhi, "Rajendra-Nagar"]), "Rajendra-Nagar");
+  assert.equal(resolveArea("in", "rajendra-nagar", [...delhi, "Rajendra Nagar"]), "Rajendra Nagar");
+});
+
+test("area slug recovery rejects malformed separators, partial names and other markets", () => {
+  for (const value of ["-Harris-Park", "Harris-Park-", "Harris--Park", "Harris -Park",
+    "Harris- Park", "Harris\u2013Park", "Harris\uff0dPark", "Harris_Park", "Harris-Park-East"]) {
+    assert.equal(resolveArea("au", value, sydney), "", value);
+  }
+  assert.equal(resolveArea("in", "old-rajinder-nagar", ["Rajinder Nagar"]), "");
+  assert.equal(resolveArea("in", "Harris-Park", delhi), "");
+  assert.equal(resolveArea("au", "rajendra-nagar", ["Rajinder Nagar"]), "");
+  assert.equal(resolveArea("au", "Area-2", ["Area 2"]), "");
+});
+
 test("area matching folds whitespace, case and compatibility characters", () => {
   assert.equal(resolveArea("in", "  old\tRAJENDRA  nagar ", delhi), "Old Rajinder Nagar");
   assert.equal(resolveArea("in", "\uff2f\uff32\uff2e", delhi), "Old Rajinder Nagar");
