@@ -78,6 +78,37 @@ def test_changed_or_invalid_snapshot(change):
     assert matches_review(item, review, now=NOW) is False
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https:example.org/venue",
+        "https:/example.org/venue",
+        "https:///example.org/venue",
+        "https://exam\tple.org/venue",
+        "https://example.org/ve\nnue",
+        "https://example.org\\venue",
+        "https://@example.org/venue",
+        "https://example.org/venue ",
+    ],
+)
+def test_malformed_review_urls_cannot_be_repaired_into_a_match(url):
+    for raw in (LIB, EVENT):
+        item = record.validate_python(raw)
+        review = evidence(raw)
+        review["snapshot"]["source"] = url
+        assert not matches_review(item, review, now=NOW)
+
+    # Check the cancellation URL independently with an unchanged snapshot.
+    event = record.validate_python(EVENT)
+    assert not matches_review(event, evidence(EVENT) | dict(cancellation_url=url), now=NOW)
+
+
+def test_review_urls_allow_escaped_spaces_ports_and_at_signs_outside_authority():
+    raw = EVENT | dict(source="https://example.org:8443/study%20hall?session=a@b")
+    review = evidence(raw) | dict(cancellation_url="https://example.org:8443/new%20dates?id=a@b")
+    assert matches_review(record.validate_python(raw), review, now=NOW)
+
+
 def test_review_window_in_utc():
     item = record.validate_python(LIB)
     review = evidence(LIB)

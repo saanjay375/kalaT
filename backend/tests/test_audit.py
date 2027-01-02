@@ -111,9 +111,19 @@ def test_shared_evidence_reference_never_substitutes_for_another_row():
 
 
 @pytest.mark.parametrize("row", [LIB, EVENT])
-def test_byte_source_is_invalid_but_still_blocks_duplicates(row):
+@pytest.mark.parametrize(
+    "source",
+    [
+        b"https://example.org/venue",
+        "https:example.org/venue",
+        "https:///example.org/venue",
+        "https://exam\tple.org/venue",
+    ],
+)
+def test_invalid_source_cannot_match_clean_evidence_but_still_blocks_duplicates(row, source):
     reviews = {row["id"]: reviewed(row)}
-    invalid = row | dict(source=row["source"].encode())
+    assert audit([row], reviews) == Audit((1,), ())
+    invalid = row | dict(source=source)
     assert audit([invalid], reviews) == Audit((), (Issue(1, "invalid or incomplete"),))
 
     # Exercise ID and occurrence conflicts independently, in both input orders.

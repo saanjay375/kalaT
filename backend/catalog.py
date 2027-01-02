@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal, Self
 from unicodedata import category, normalize
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from pydantic import (
@@ -57,6 +58,16 @@ Text = Annotated[
 Money = Annotated[int, Field(strict=True, ge=0)]
 
 
+def evidence_url(value: str) -> HttpUrl:
+    """Check the submitted address before the URL parser can repair it."""
+    if "\\" in value or any(c.isspace() or category(c) == "Cc" for c in value):
+        raise ValueError("invalid evidence address")
+    parts = urlsplit(value)
+    if parts.scheme not in ("http", "https") or not parts.hostname or "@" in parts.netloc:
+        raise ValueError("expected an explicit HTTP(S) source without user information")
+    return HttpUrl(value)
+
+
 class Candidate(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     id: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{1,63}$")]
@@ -72,11 +83,13 @@ class Candidate(BaseModel):
 
     @field_validator("source", mode="before")
     @classmethod
-    def textual_source(cls, value: object) -> str | HttpUrl:
+    def textual_source(cls, value: object) -> HttpUrl:
         # Check both candidates and review snapshots before URL coercion.
-        if not isinstance(value, str | HttpUrl):
+        if isinstance(value, HttpUrl):
+            return value
+        if not isinstance(value, str):
             raise ValueError("expected a textual source URL")
-        return value
+        return evidence_url(value)
 
     @model_validator(mode="after")
     def consistent(self) -> Self:
