@@ -38,11 +38,8 @@ def matches_review(item: catalog.Library | catalog.Event, review: object, *, now
         snapshot, fields = review["snapshot"], review["fields"]
         if type(snapshot) is not dict or type(fields) is not dict:
             return False
-        # Match the screening requirement for textual IDs. Do not silently
-        # decode byte strings in a review or its source URL.
-        if not isinstance(snapshot.get("id"), str) or not isinstance(
-            snapshot.get("source"), str | HttpUrl
-        ):
+        # Match the screening requirement for textual IDs.
+        if not isinstance(snapshot.get("id"), str):
             return False
         candidate = catalog.record.validate_python(snapshot)
         canonical = item.model_dump(mode="json")

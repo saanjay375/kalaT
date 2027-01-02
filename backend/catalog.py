@@ -18,6 +18,7 @@ from pydantic import (
     HttpUrl,
     StringConstraints,
     TypeAdapter,
+    field_validator,
     model_validator,
 )
 
@@ -55,6 +56,14 @@ class Candidate(BaseModel):
     # References point to private evidence covering the complete set of supplied fields.
     rights_ref: Annotated[Text, Field(pattern=r"^evidence:[a-z0-9][a-z0-9-]+$")]
     rights_basis: Literal["owner_permission", "open_licence", "own_research"]
+
+    @field_validator("source", mode="before")
+    @classmethod
+    def textual_source(cls, value: object) -> str | HttpUrl:
+        # Check both candidates and review snapshots before URL coercion.
+        if not isinstance(value, str | HttpUrl):
+            raise ValueError("expected a textual source URL")
+        return value
 
     @model_validator(mode="after")
     def consistent(self) -> Self:
