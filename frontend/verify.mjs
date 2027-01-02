@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
+import {verifyCollection} from './checks/collection.mjs'
+import {verifyAttribution} from './checks/journeys.mjs'
 
 const url = process.env.PREVIEW_URL
 assert.match(url ?? '', /^http:\/\/127\.0\.0\.1:\d+$/, 'Run backend/verify_ui.py')
@@ -145,6 +147,8 @@ async function keyboardJourney(browser, market, width) {
 let browser
 try {
   browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || undefined})
+  await verifyCollection(browser,url)
+  await verifyAttribution(browser,url)
   for (const width of [320,375]) {
     for (const market of ['in','au']) await keyboardJourney(browser,market,width)
   }
